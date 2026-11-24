@@ -30,7 +30,7 @@
     "jsonwebtoken": "^9.0.3",
     "jszip": "3.10.2",
     "mammoth": "^1.13.0",
-    "mongoose": "^9.11.2",
+    "mongoose": "^9.11.4",
     "multer": "^2.4.0",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "5.4.296",
