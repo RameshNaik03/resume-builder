@@ -1,4 +1,4 @@
-# Installed packages (recreated with `pnpm install` / `npm install`)
+# Installed packages (recreated with `npm install`)
 node_modules/
 
 # Environment variables and secrets (never commit these)
