@@ -1,4 +1,4 @@
-# Fast checks on every push: the server's lint and API test suites, and the client's lint and build.
+# Fast checks on every push: the server's lint and API test suites, and the client's lint, unit tests and build.
 # The slower browser suites run in browser-tests.yml.
 name: CI
 
@@ -59,7 +59,7 @@ jobs:
           TEST_MONGO_URI: mongodb://127.0.0.1:27017
 
   client:
-    name: Client lint and build
+    name: Client lint, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -74,4 +74,5 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
