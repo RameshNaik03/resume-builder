@@ -83,31 +83,42 @@ resume-builder/
 ├── client/                      # React frontend (Vite)
 │   ├── public/                  # favicon
 │   ├── vercel.json              # Sends every path to index.html (deep links)
+│   ├── scripts/                 # Style check (design system tokens only) and the unit test loader
 │   └── src/
 │       ├── api/axios.js         # Axios instance (adds JWT, handles 401)
 │       ├── components/
+│       │   ├── ui/              # Design system: AppShell, Button, Dialog, Form, Menu, Tabs, Toast, Meter...
 │       │   ├── editor/          # Form sections, rich text, design panel, template picker, photo
-│       │   ├── ats/             # Score ring, results, resume snapshots for the review
-│       │   ├── landing/         # Landing page parts
-│       │   └── ...              # Navbar, ResumeCard, modals, ErrorBoundary, routes, etc.
+│       │   ├── ats/             # Results, category cards, resume snapshots for the review
+│       │   ├── tailor/          # Tailoring options panel
+│       │   ├── original/        # An uploaded original: the file itself and its matching template
+│       │   ├── settings/        # Settings sections: profile, email, password, sessions, preferences, data
+│       │   └── ...              # ResumeCard, DocumentCard, ApplicationCard, ImportResumeModal, ResumePreview, ErrorBoundary, routes...
 │       ├── context/AuthContext.jsx
-│       ├── hooks/               # useResume (load + autosave), usePageTitle, ...
-│       ├── pages/               # Landing, auth pages, Dashboard, Editor, AtsChecker, AtsReview, NotFound
-│       ├── templates/           # Template registry, layouts, design foundation, design settings, fonts, pagination
-│       └── utils/               # Rich text, placeholders, image cropping, errors, ...
+│       ├── hooks/               # useResume (load + autosave), usePageTitle, usePrefersReducedMotion
+│       ├── pages/               # Landing, auth pages, Dashboard, Editor, AtsChecker, AtsReview, Tailor,
+│       │                        # CoverLetter, OriginalResume, Settings, ConfirmEmail, NotFound (+ dev/ previews)
+│       ├── styles/              # design-system.css (tokens)
+│       ├── templates/           # Template registry, layouts, design foundation, design settings, fonts,
+│       │                        # pagination, fit to one page, matching an upload's design
+│       └── utils/               # Rich text, placeholders, image cropping, password strength, theme...
 │
 └── server/                      # Express backend
     ├── config/                  # MongoDB connection, required settings check
-    ├── controllers/             # auth, resumes, import, photos, ATS
-    ├── middleware/              # auth (JWT), errorHandler, rateLimiter, upload
-    ├── models/                  # User, Resume
-    ├── routes/                  # authRoutes, resumeRoutes, atsRoutes
+    ├── controllers/             # auth, account, resumes, import, photos, ATS, jobs, cover letters
+    ├── middleware/              # auth (JWT), errorHandler, rateLimiter, upload, validate (request bodies)
+    ├── models/                  # User, Resume, Job, CoverLetter, OriginalFile, PendingDeletion
+    ├── routes/                  # authRoutes, accountRoutes, resumeRoutes, atsRoutes, jobRoutes, coverLetterRoutes
+    ├── validation/schemas.js    # The shape of every route's request body (Zod)
     ├── services/
-    │   ├── import/              # Text extraction from PDF/DOCX, AI and rule-based parsers
+    │   ├── import/              # Text extraction from PDF/DOCX, AI and rule-based parsers, design detection, originals
     │   ├── ats/                 # Scoring, keywords, optimizer, AI review and rewrites
-    │   └── photoStorage.js      # Cloudinary
-    ├── tests/                   # API and parser test suites + fixtures (npm test, see Testing)
-    ├── e2e/                     # Browser tests: ATS checker and review, PDF round trip
+    │   ├── jobs/                # Job analysis, tailoring, match report, applications
+    │   ├── coverLetters/        # Letter writing, strength check, banned phrases
+    │   └── photoStorage.js      # Cloudinary (photos and avatars; failed deletions are queued)
+    ├── scripts/retryDeletions.js # Retry queued Cloudinary deletions (npm run cloudinary:retry)
+    ├── tests/                   # API and unit test suites + fixtures (npm test, see Testing)
+    ├── e2e/                     # Browser tests and the PDF round trip
     ├── app.js                   # The Express app (middleware + routes)
     └── server.js                # Entry point: checks settings, connects to MongoDB, starts the app
 ```
@@ -137,20 +148,25 @@ All routes are prefixed with `/api`. 🔒 = requires `Authorization: Bearer <tok
 | GET | `/resumes` | List your resumes (title, updatedAt and ATS badge, newest first) | 🔒 |
 | POST | `/resumes` | Create a resume | 🔒 |
 | POST | `/resumes/import` | Create a resume from a PDF or DOCX (multipart `file`; rate limited) | 🔒 |
+| POST | `/resumes/delete-many` | Bulk delete from the dashboard (JSON: `resumeIds` to delete on their own, `jobIds` for whole applications: job, tailored resume and cover letters; 1 to 100 in total). Ids that aren't yours are ignored; returns how many of each were deleted and how many cover letters were moved or deleted | 🔒 |
 | GET | `/resumes/:id` | Get one resume | 🔒 |
 | PUT | `/resumes/:id` | Update a resume | 🔒 |
-| DELETE | `/resumes/:id` | Delete a resume | 🔒 |
+| DELETE | `/resumes/:id` | Delete a resume (its cover letters move to another resume of the same job, or are deleted when none is left) | 🔒 |
 | POST | `/resumes/:id/duplicate` | Copy a resume (title gets " (Copy)") | 🔒 |
+| GET | `/resumes/:id/original` | The uploaded PDF or DOCX an imported resume came from, unchanged (`?download=1` to save it instead of showing it; owner only, never cached) | 🔒 |
+| GET | `/resumes/:id/original/preview` | A DOCX original as HTML, `{ html }`, to show it in the app (`400` for a PDF, which the client draws from the file itself) | 🔒 |
 | POST / DELETE | `/resumes/:id/photo` | Upload (multipart `photo`, rate limited) or remove the resume's photo | 🔒 |
 | POST | `/ats/analyze` | Score a resume for ATS out of 100 (multipart: `file` or, when logged in, `resumeId`; optional `jobDescription` and `jobTitle`). Returns the grade, five scored categories with every check's reason and fix, matched/missing keywords, the text an ATS sees (`atsView`) and the parsed resume. With `ANTHROPIC_API_KEY` set, AI judges content quality and writes tailored fixes. Rate limited; nothing is saved | Optional |
 | POST | `/ats/optimize` | Create an improved copy of a resume (JSON: `resumeId`, or `parsedResume` from `/analyze`; optional `failedChecks`, `jobDescription`). Fixes structure (standard headings, one date format, newest job first, contact details in the body), rewrites weak bullets with AI when available (never inventing numbers, skills or employers), and adds job skills to Skills only when the resume already shows them. Saves a new resume in an ATS-friendly Basic template and returns every change (`{ id, section, before, after, reason }`), skills to consider adding, and the score before and after. Rate limited; the original is never changed | 🔒 |
 | PATCH | `/ats/review/:resumeId` | The review step (JSON: `decisions` `[{ id, status }]` and/or `selectedSkills`). Accepting or rejecting rebuilds the copy from the original plus every change that isn't rejected; `409` once the copy has been edited in the editor. Ticked skills are added to (or removed from) the resume as it is | 🔒 |
 | POST | `/ats/rescore/:resumeId` | Score a resume as it is now against the job it was last checked for, and save it as its ATS badge (rate limited) | 🔒 |
 | POST | `/jobs/analyze` | Read a pasted job description (JSON: `jobDescription`): job title, company, seniority, must-have and nice-to-have skills, key responsibilities and keywords. AI when available (only skills the description really names are kept), rules otherwise. Rate limited | 🔒 |
+| POST | `/jobs/options` | What the tailoring options panel offers for a resume and job (JSON: `resumeId`, `job: { description, analysis }`): the job's skills the resume shows (`skills`, must-haves first), each project's and each job's bullets' relevance (`projects`, `jobs`, used for the per-job bullet limit), whether Projects would go first, and the resume's current template and Fit to one page; plus `suggestedTitle` ("Role – Company"), `tailoredFrom` (the base resume when the chosen one is itself a tailored copy) and `existingVersions` (earlier versions of this resume for this job, which `/jobs/tailor` can replace with `replaceJobId`) | 🔒 |
 | POST | `/jobs/tailor` | Tailor a copy of a resume to a job (JSON: `resumeId`, `job: { description, analysis }`). Saves a new resume titled "Role – Company" in an ATS-friendly template with Fit to one page on: a headline and summary aimed at the job from the resume's own facts, the most relevant bullets and projects first, bullets reworded to the job's wording only where they show the same skill (every line passes the optimizer's safety check), and job skills added to Skills only when the resume shows them, quoting where. Returns every change in the review screen's format and an honest match report (must-haves weighted higher, evidence for each matched skill, missing skills). Stores the job with the new resume. Rate limited; the original is never changed | 🔒 |
 | POST | `/jobs/confirm-skill` | Add a missing skill the user says they have (JSON: `jobId`, `skill`, `note` on where they used it, `placement`: `"skills"` or `"bullet"`; for a bullet also `target` `{ type: "job" \| "project", id }` and the user's own `bullet` text, which must pass the safety check against the note, the skill and the resume). Recorded as an accepted change in the review; the match report then counts it, with the note as evidence. Skills are never added any other way | 🔒 |
 | GET | `/jobs` | Past tailored jobs: role, company, match %, date and their latest cover letter | 🔒 |
 | GET | `/jobs/:id` | One job: description, analysis, match report, confirmed and declined skills, the tailored resume, and the jobs and projects a bullet can go under | 🔒 |
+| DELETE | `/jobs/:id` | Delete a whole application: the job, its tailored resume and its cover letters (to delete only the resume, use `DELETE /resumes/:id`) | 🔒 |
 | POST | `/jobs/:id/decline-skill` | "I don't have this" (JSON: `skill`): remembered for the list; nothing is added and it still counts as missing | 🔒 |
 | GET / POST | `/cover-letters` | The user's cover letters (newest first, without bodies) / create one by hand (JSON: `resumeId`, optional `jobId`, `title`, `recipientName`, `companyName`, `body` (sanitized rich text), `tone`, `length`, `language`) | 🔒 |
 | GET / PUT / DELETE | `/cover-letters/:id` | Read, update or delete one of the user's letters (also `recipientSalutation`, `subject`, `date` and the guided answers; a new `resumeId` or `jobId` must be the user's own). Changing the body by hand sets `bodyEdited`. Every response with a letter includes its `strength` check (`checks: [{ id, label, status (pass / warn / fail), passed, tip }]`, `passed`, `warnings`, `total`) and `evidenceWords` (set when the requested length couldn't be reached with the resume's evidence) | 🔒 |
@@ -158,7 +174,7 @@ All routes are prefixed with `/api`. 🔒 = requires `Authorization: Bearer <tok
 | POST | `/cover-letters/:id/regenerate` | Rewrite a letter's body for its job with new options (the same as `/generate`); resets `bodyEdited`. Rate limited | 🔒 |
 | POST | `/cover-letters/generate` | Write and save a cover letter for a job (JSON: `jobId`, optional `resumeId` (the job's tailored resume by default), `tone` professional / warm / confident, `length` short ~150 / standard ~250 / detailed ~350 words, `language` en / de, `recipientName`, `recipientSalutation` (`"Frau"`, `"Herr"` or none), and the guided answers, all optional: `whyCompany`, `achievement` (≤600 characters), `companyInterest`, `availability`, `salary` (German letters only)). An opening linking the job's top need to the strongest real evidence (three variants, saved as `openingOptions`), two body paragraphs of concrete evidence (resume lines rewritten as sentences, confirmed skills' notes, or the user's achievement story), a motivation paragraph only from the user's answers, a close with availability (and salary in German). Unknown facts become placeholders (`[Hiring Manager]`, `[Why this company? ...]`); German letters follow formal conventions ("Sehr geehrte Damen und Herren" without a name). AI when available, used only if it passes the safety check (no new numbers, skills, companies or titles, no banned phrase; a failed opening is replaced by a template one); otherwise a structured template. Returns the letter (with its strength check), its placeholders and how it was written. Rate limited | 🔒 |
 
-Errors always return JSON in the form `{ "message": "..." }`. Resumes that belong to another user return `404`.
+Errors always return JSON in the form `{ "message": "..." }`. Resumes that belong to another user return `404`. A request body of the wrong shape (a missing required field, or a number, list, object or `null` where text is expected) gets a `400` naming the field, e.g. `"email must be text."` or `"job.description is required."`; the schemas are in `server/validation/schemas.js`.
 
 ---
 
@@ -237,7 +253,7 @@ npm run test:e2e          # browser tests: ATS checker and review, Fit to one pa
 npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 ```
 
-**Fast suites** (`npm test`, files in `server/tests/`). Each one starts the real app on a free port with its own throwaway database:
+**Fast suites** (`npm test`, files in `server/tests/`). The API suites start the real app on a free port with their own throwaway database; the rest test a service directly:
 
 | Suite | File | What it checks |
 | --- | --- | --- |
@@ -250,12 +266,17 @@ npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 | ATS scoring | `ats-scoring.test.js` | Individual checks on resume text: technology names (Node.js, React Native, job keywords) aren't counted as overused words, suggestions fit the repeated word; contact details at the top, with partial points and a precise message when location or LinkedIn is missing; job titles match exactly, closely (other seniority, Developer = Engineer) or as a related role; seniority and job-ad words aren't keywords; a product/project line under a job is its subtitle, not a bullet |
 | ATS analyze | `ats-analyze.test.js` | The score: validation, categories and checks, job description keywords, risky layouts (columns, tables, headers, scans), saved resumes, the AI review, rate limit |
 | ATS review | `ats-review.test.js` | The optimizer's review step: the review saved on the new resume, rejecting each kind of change reverts it exactly (and accepting re-applies it), accept all / reject all, the skills checklist, re-scoring, the dashboard badge, locking the decisions once the resume is edited in the editor (ticked skills and re-scoring still work and keep the edits) |
+| Request validation | `validation.test.js` | Every field of every route that reads a body, sent as a number, a list, an object or `null` (a list of numbers for list fields, text for object fields), and every required field left out: always a `400` naming the field, never a `500`. Also a JSON list as the body, a repeated multipart field, and that well-formed requests still reach the controllers' own checks |
+| Design detection | `design-detection.test.js` | Reading an uploaded resume's design from fixture files with a known design (`fixtures/design/make-fixtures.mjs`): serif or sans, the accent colour, one or two columns, header alignment, section order and the user's own headings, bullets and a photo, in PDF and DOCX; a file whose design can't be read gives `null`, never an error |
+| Uploaded originals | `original-files.test.js` | An imported resume's original file: stored unchanged and private to its owner, shown and downloaded through `GET /resumes/:id/original`, the DOCX preview, the ATS check on the original, never carried into copies, deleted with its resume |
 | Production | `production.test.js` | The startup check for required settings (and a strong `JWT_SECRET` in production), the warning for missing Cloudinary keys in production, the health check, no `X-Powered-By` header |
 | Account settings | `account.test.js` | Profile and avatar (validation, square crop), contact details and preferences as defaults for new resumes, cover letters and tailoring; email change (wrong password, address in use, link to the new address, notice to the old one, expired / reused / other user's token); password change logging out other sessions; log out everywhere; rate limits |
 | Account data | `account-data.test.js` | The ZIP export (all the user's JSON, originals and photos, nothing of anyone else's; rate limit) and account deletion (nothing left in any collection or on Cloudinary; other users untouched) |
 | Pending deletions | `pending-deletions.test.js` | Cloudinary deletions that fail (or can't run without keys) are queued and retried until they succeed (`npm run cloudinary:retry`, also on every server start) |
 | ATS optimize | `ats-optimize.test.js` | The improved copy: structure fixes, every change listed, keywords, AI rewrite safety checks; never adds a skill that isn't in the original |
 | Cover letters | `coverLetters.test.js` | Banned phrases (English and German, whole words, German inflections); the strength check (each of the six checks passing and failing, with tips; length warns at 120–189 words for "standard" and fails below 120 or above 320); `evidenceWords` when all the evidence is used and the letter is still short (and not otherwise); generated letters: an opening linking the top need to real evidence, three different openings and choosing one (only the opening changes), evidence in natural sentences ("In my role as X at Y, I ...", no quoted lines, the opening's example not repeated), the achievement story in the user's words, the company interest, availability and a German salary expectation (none in English letters), a confirmed skill's note in the user's words, no skill or number that isn't in the resume or confirmed notes, no generic phrases, placeholders for the recipient and "Why this company?", the user's own answers used as given, tones and lengths; German letters use "Sehr geehrte Damen und Herren" without a name and close formally; salutations ("Sehr geehrte Frau Schmidt," / "Sehr geehrter Herr Schmidt," / "Guten Tag Anna Schmidt,", "Dear Ms./Mr. Schmidt," / "Dear Anna Schmidt,"); Regenerate and the hand-edited flag; CRUD with ownership checks and a sanitized body; AI letters with a new number, skill, employer (English or German) or a cliché ("dynamic", "passionate", "teamfähig") are dropped for the template, and an AI opening with a cliché or invented fact is replaced by a template opening |
+| Applications | `applications.test.js` | The options panel (`POST /jobs/options`) and tailoring with options; hidden bullets kept and restorable (a rejected review change, or the editor's save); tailoring a tailored copy is flagged with its base resume; the same resume for the same job replaces the existing version or adds one; deleting checks ownership and leaves no cover letter or job orphaned; the original never changes |
+| Tailoring service | `tailoring.test.js` | The tailoring service without the API: fixed bugs (years like "1.5+", sentences split at "Node.js", "REST APIs APIs", skills added on a generic word); a bullet may only name skills its own job shows; with a stand-in AI, different jobs get clearly different headlines, summaries and bullets; every option (featured skills, excluded projects, bullets per job, template, language, Fit to one page); the job's company is mentioned but never added as an employer or to your own work (English and German) |
 | Job tailoring | `jobs.test.js` | Job analysis (title, company, seniority, must-have vs nice-to-have, responsibilities); a tailored copy (headline, summary, bullet and project order, the job's wording, skills with evidence, template and Fit to one page); a skill the resume doesn't show is never added without confirmation, even from a forged analysis; the original never changes; the match % never counts unconfirmed skills; confirming needs a note and an explicit placement (Skills only, or a bullet the user writes under a chosen job or project, refused if it adds a number or skill they didn't write, and nothing is guessed from the note); "I don't have this"; the saved jobs list; confirmed skills survive rejecting every change in the review; with a stand-in AI, invented skills and new numbers are dropped |
 
 **Browser tests** (files in `server/e2e/`). They start the API (port 5055), Vite (port 5174) and a headless browser themselves, and stop them afterwards:
@@ -267,9 +288,15 @@ npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 | Tailor to a job | `npm run test:e2e` (`tailor.test.js`) | From the dashboard: paste a job, pick a resume, analyze; move and remove skills; tailor; the match ring and breakdown; evidence on hover; "I have this skill" with an edited bullet (the % goes up), a bullet that adds a number refused, Skills only; "I don't have this" kept after a reload; Review changes; saved jobs; the resume card's entry point; the original never changes |
 | Cover letters | `npm run test:e2e` (`coverLetter.test.js`) | From the match report: generate a German letter for Frau Schmidt; the editor shows it in the resume's template with "Sehr geehrte Frau Schmidt,", "Bewerbung als ...", a German date, the recipient block, the achievement story, start date and salary expectation, and a signature line; placeholders highlighted; the strength check, with the length warning and the "evidence for about N words" note; choosing another of the three openings changes only the opening; a hand edit is saved; Regenerate in English warns before replacing it; Download PDF warns while placeholders are unfilled; answering "Why this company?" clears them; the dashboard's application card and its links |
 | Settings | `npm run test:e2e` (`settings.test.js`) | On a desktop and a phone: the side nav (desktop) and the list of sections (phone, each section on its own page with a link back), no sideways scrolling; Profile saved with a toast and used by new resumes, the avatar cropped, uploaded and shown in the account menu, then removed; Email: a wrong password, "Check your new inbox", the link opened while logged out (log in, back to the link, changed), expired and invalid links; Password: show/hide, the strength hint, mismatch, other sessions logged out; Sessions: log out of all devices after a confirmation; Preferences: the theme at once, language, date format and the default template (used by new resumes); Your data: the ZIP download, and deleting the account (password + DELETE) ending on the landing page with a message |
+| Download PDF | `npm run test:e2e` (`pdf-download.test.js`) | In the resume editor and the cover letter, on a desktop and a phone: Download PDF opens the print dialog with the resume's fonts loaded and the title as the file name (`print()` is stubbed, since a headless browser can't show the dialog). Guards against the bug where printing waited for fonts the page never loads |
+| Keep the original design | `npm run test:e2e` (`import-original.test.js`) | Uploading a resume: "Your original" shows the real file with two choices and nothing switches to a template on its own; "Edit with a matching template" shows the original beside the closest template and opens the editor with the matched design; "View original" in the editor; "Keep my original design" (all pages, download unchanged, ATS check on the file, the dashboard card shows the original); "Choose a different template" keeps the section order and headings; a Word file shows as a preview; another user can't open someone's original |
+| No sideways scrolling | `npm run test:e2e` (`no-overflow.test.js`) | No page scrolls sideways at 390px wide (every page of `e2e/pageTour.js`, including the editor's Design tab and template picker); a failure names the page and the widest elements |
+| App shell | `npm run test:e2e` (`app-shell.test.js`) | The top navigation: Log in / Sign up when logged out; the main links (the current one marked), dark mode toggle and account menu when logged in; on a phone the links move into the account menu, which works from the keyboard too |
+| Public pages | `npm run test:e2e` (`auth-pages.test.js`) | The landing page (headline, one primary action, the ATS checker link, real template thumbnails, no motion with reduced motion), the sign-in pages (one card under the wordmark, inline field errors linked for screen readers, server errors in an alert, the flows end to end) and the 404 |
+| Browser cleanup | `npm run test:e2e` (`browser-cleanup.test.js`) | The tests' cleanup stops every process of the browser a run started (found by its profile folder) and nothing else |
 | PDF round trip | `npm run test:roundtrip` | Every template: renders a sample resume, prints it to PDF the way the app does, extracts the text with the ATS checker's extractor, and checks that the headings are recognised, the name comes first, each job title is right above its bullets, every contact detail (the website included) and every skill is there as text, and there are no stray separators or spaced-out letters. Extra cases cover settings that change a layout's text order (Timeline Plus with two columns, Infographic with skill levels), a resume a little over one page that prints on exactly one page with Fit to one page on, and a cover letter in three layouts (Classic, Sidebar Pro, Color Block): one page, the name first, then the subject, greeting, opening, achievement story, close and sign-off in order, the name last, with no stray separators. It also fails if any layout steps outside the design foundation's scales. `ROUNDTRIP_ONLY=classic` checks only the templates whose id starts with "classic" |
 
-**Client** (in `client/`): `npm run lint` (oxlint and the style check), `npm test` (unit tests, e.g. the password strength hint) and `npm run build` (the production build compiles).
+**Client** (in `client/`): `npm run lint` (oxlint and the style check), `npm test` (unit tests: the style check, matching an upload's design to a template, the password strength hint) and `npm run build` (the production build compiles).
 
 What the tests need:
 
@@ -282,7 +309,7 @@ No real keys are used: the fast suites never read `server/.env` (they load `app.
 
 | Workflow | Runs on | What it runs |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | Every push | The server's `npm run lint` and `npm test` (with a MongoDB service container), and the client's lint and build |
+| [CI](.github/workflows/ci.yml) | Every push | The server's `npm run lint` and `npm test` (with a MongoDB service container), and the client's lint, unit tests and build |
 | [Browser tests](.github/workflows/browser-tests.yml) | Pull requests to `main`, or by hand from the Actions tab ("Run workflow") | `test:roundtrip` and `test:e2e` side by side, with Chrome installed on the runner. If a suite fails, its screenshots and PDFs are uploaded as an artifact |
 
 CI installs packages with `npm ci` from `package-lock.json`, so commit that file when you add or update a package.
@@ -325,7 +352,6 @@ CI installs packages with `npm ci` from `package-lock.json`, so commit that file
 
 - Public share link for a resume
 - Import from LinkedIn
-- Cover letters that reuse the resume's details and design
 - Version history for a resume (go back to an earlier save)
 - Client-side component tests (Vitest + Testing Library) next to the browser tests
 - Move stored original files (uploaded PDFs and DOCX files) from MongoDB to file storage (e.g. private Cloudinary or S3 objects with signed URLs) before scaling up. Each is up to 5 MB in its own collection today, which is fine for a small user base but makes the database grow quickly and slows backups.
