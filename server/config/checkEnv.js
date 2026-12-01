@@ -1,6 +1,8 @@
 // Checks the settings the server can't work without, before it starts. Without this, a missing
 // JWT_SECRET only shows up as a 500 on every login, and a missing CLIENT_URL as the browser
 // silently blocking every request (CORS).
+import { configuredProviders, unknownProviders } from "../services/ai/config.js";
+
 const REQUIRED = {
   MONGO_URI: "the MongoDB connection string",
   JWT_SECRET: "a long random string for signing login tokens",
@@ -32,6 +34,11 @@ export function findEnvWarnings(env = process.env) {
     warnings.push(
       `Cloudinary isn't configured (${missing.join(", ")} missing): photo and avatar uploads are off, and deleted photos are only queued (pendingdeletions) until the keys are set`
     );
+  }
+  const unknown = unknownProviders(env);
+  if (unknown.length) warnings.push(`AI_PROVIDERS names unknown providers (${unknown.join(", ")}): use "ollama", "anthropic", or "off"`);
+  if (configuredProviders(env).includes("anthropic") && !env.ANTHROPIC_API_KEY?.trim()) {
+    warnings.push("AI_PROVIDERS lists anthropic but ANTHROPIC_API_KEY is empty: Claude is skipped");
   }
   return warnings;
 }

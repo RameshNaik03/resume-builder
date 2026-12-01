@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "../utils/toast";
+import { showAiNotice } from "../utils/aiNotice";
 import api from "../api/axios";
 import getErrorMessage from "../utils/getErrorMessage";
 import { toUploadFile, validateFile } from "../utils/resumeFile";
@@ -100,6 +101,7 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
       // Next: the user sees their original (the resume was saved without a template)
       setImportedResume(data.resume);
       setImportWarnings(data.warnings ?? []);
+      showAiNotice(data.aiNotice); // Which AI read it, or why the rule-based parser did
       onImported?.(data.resume);
       setStatus("original");
     } catch (error) {

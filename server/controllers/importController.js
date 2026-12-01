@@ -1,6 +1,7 @@
 import Resume from "../models/Resume.js";
 import extractText from "../services/import/extractText.js";
-import parseWithAI, { isAIEnabled } from "../services/import/parseWithAI.js";
+import parseWithAI from "../services/import/parseWithAI.js";
+import { isAIEnabled, rulesNotice } from "../services/ai/index.js";
 import parseWithRules from "../services/import/parseWithRules.js";
 import sanitizeResume from "../services/import/sanitizeResume.js";
 import detectDesign from "../services/import/detectDesign.js";
@@ -38,12 +39,15 @@ export const importResume = async (req, res) => {
     console.log("[import-debug] last 300 chars:", JSON.stringify(text.slice(-300)));
   }
 
-  // 2. Text -> resume data: Claude if configured, otherwise (or if it fails) the rule-based parser.
-  //    parseWithAI throws a 422 if the resume is too long to parse completely.
+  // 2. Text -> resume data: the AI providers if configured, otherwise (or if they all fail) the
+  //    rule-based parser. parseWithAI throws a 422 if the resume is too long to parse completely.
+  //    aiNotice names the provider and model (or why the rules were used), for the user.
   let parsed = null;
   let parsedWith = "rules";
+  let aiNotice = rulesNotice("import");
   if (isAIEnabled()) {
-    parsed = await parseWithAI(text);
+    const ai = await parseWithAI(text);
+    ({ parsed, notice: aiNotice } = ai);
     if (parsed) parsedWith = "ai";
   }
   parsed ??= parseWithRules(text);
@@ -82,5 +86,5 @@ export const importResume = async (req, res) => {
     throw error;
   }
 
-  res.status(201).json({ resume, parsedWith, warnings });
+  res.status(201).json({ resume, parsedWith, aiNotice, warnings });
 };

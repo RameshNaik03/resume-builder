@@ -56,7 +56,7 @@ const newId = () => new mongoose.Types.ObjectId().toString();
 
 // original: resume content (a saved resume or parsed file data)
 // options:  { jobDescription, failedChecks, headerFooterText, template, design, fileName, useAI }
-// Returns { original, resume, changes, skillsToConsider, optimizedWith, rejectedRewrites }:
+// Returns { original, resume, changes, skillsToConsider, optimizedWith, aiNotice, rejectedRewrites }:
 //   original - the starting point the changes apply to (content + template + design, with job ids)
 //   resume   - the result (original + every change)
 export default async function optimizeResume(original, options = {}) {
@@ -193,16 +193,18 @@ export default async function optimizeResume(original, options = {}) {
     change("experience", weak.text, after, reason, { kind: "bullet", jobId: weak.jobId, from: weak.bullet, value: after }, { original: [weak.text], optimized: [after] });
 
   let aiUsed = false;
+  let aiNotice = null;
   const rejected = [];
   const rewritten = new Set();
   if (useAI && weakBullets.length) {
-    const rewrites = await rewriteBullets({
+    const { rewrites, notice } = await rewriteBullets({
       bullets: weakBullets.map(({ id, text, issues }) => ({ id, text, issues })),
       resumeText: originalText,
       jobDescription,
       failedChecks,
       onRejected: (rejection) => rejected.push(rejection),
     });
+    aiNotice = notice;
     if (rewrites) {
       aiUsed = true;
       for (const rewrite of rewrites) {
@@ -258,5 +260,5 @@ export default async function optimizeResume(original, options = {}) {
     );
   }
 
-  return { original: start, resume, changes, skillsToConsider, optimizedWith: aiUsed ? "rules+ai" : "rules", rejectedRewrites: rejected };
+  return { original: start, resume, changes, skillsToConsider, optimizedWith: aiUsed ? "rules+ai" : "rules", aiNotice, rejectedRewrites: rejected };
 }

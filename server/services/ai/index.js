@@ -1,0 +1,159 @@
+import { configuredProviders, ollamaSettings } from "./config.js";
+import { featureOf } from "./features.js";
+import { checkOllama, ollamaGenerate, ollamaProblem, ollamaUsable } from "./ollama.js";
+import { anthropicGenerate } from "./anthropic.js";
+
+// The one way features talk to an AI model. Every feature (import parsing, ATS feedback, the
+// optimizer, job analysis, tailoring, cover letters) calls generateJSON or generateText; none
+// calls a provider directly.
+//
+// The providers in AI_PROVIDERS are tried in order. When one fails (an error, a timeout, output
+// that isn't valid), the next is tried; when all fail the result has output: null and the feature
+// uses its rules. A result is always whole: a cut-off or invalid answer is never returned.
+// Every result carries a notice for the user naming the provider and model, e.g.
+// "Tailored with Ollama (qwen2.5:7b)." Logs give the feature, provider, model, token counts and
+// time, never the prompt or the output (they contain the resume).
+
+export { TEMPERATURE } from "./features.js";
+
+const NAMES = { ollama: "Ollama", anthropic: "Claude" };
+
+const modelOf = (provider, feature) => (provider === "ollama" ? ollamaSettings().model : featureOf(feature).claude.model);
+const labelOf = (provider, model) => `${NAMES[provider] ?? provider} (${model})`;
+
+// The configured providers that can be used right now: Claude with a key, Ollama unless its last
+// health check failed (it's checked again in the background once a minute)
+export function availableProviders() {
+  return configuredProviders().filter((provider) => (provider === "anthropic" ? Boolean(process.env.ANTHROPIC_API_KEY) : ollamaUsable(ollamaSettings())));
+}
+
+export const isAIEnabled = () => availableProviders().length > 0;
+
+const seconds = (ms) => {
+  const value = Math.max(1, Math.round(ms / 1000));
+  return `${value} second${value === 1 ? "" : "s"}`;
+};
+
+// Why a provider failed, for the user ("Ollama (qwen2.5:7b) took longer than 120 seconds")
+function failureText({ provider, model, reason }) {
+  const name = labelOf(provider, model);
+  const local = provider === "ollama";
+  switch (reason) {
+    case "timeout":
+      return local
+        ? `${name} took longer than ${seconds(ollamaSettings().timeoutMs)} (the local model may be too slow on this computer)`
+        : `${name} took too long to answer`;
+    case "unavailable":
+      return local ? `${name} isn't running` : `${name} couldn't be reached`;
+    case "model_missing":
+      return `${name} isn't installed (run: ollama pull ${model})`;
+    case "invalid_output":
+      return `${name} gave an answer that couldn't be used`;
+    case "too_long":
+      return `${name} couldn't fit the whole answer`;
+    case "refusal":
+      return `${name} declined this request`;
+    case "auth":
+      return `${name} rejected the API key`;
+    case "no_key":
+      return `${name} isn't set up (ANTHROPIC_API_KEY is empty)`;
+    case "rate_limit":
+      return `${name} is busy right now`;
+    default:
+      return `${name} returned an error`;
+  }
+}
+const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
+const joinFailures = (failures) => failures.map(failureText).join("; ");
+
+// The notice when the rules did the work although AI is configured:
+//   failures - what went wrong with each provider tried (none: no provider was usable)
+// null when AI is switched off (AI_PROVIDERS empty, or no key): the pages say so already.
+export function rulesNotice(feature, failures = []) {
+  const { rules } = featureOf(feature);
+  if (failures.length) return `${upperFirst(joinFailures(failures))}, so this was ${rules}.`;
+  // Configured but not usable right now: say why
+  const usable = availableProviders();
+  const unusable = configuredProviders()
+    .filter((provider) => !usable.includes(provider))
+    .map((provider) => ({
+      provider,
+      model: modelOf(provider, feature),
+      reason: provider === "anthropic" ? "no_key" : (ollamaProblem(ollamaSettings()) ?? "unavailable"),
+    }));
+  if (!unusable.length || usable.length) return null;
+  return `${upperFirst(joinFailures(unusable))}, so this was ${rules}.`;
+}
+
+function successNotice(feature, provider, model, failures) {
+  const { done } = featureOf(feature);
+  return failures.length ? `${done} ${labelOf(provider, model)} instead: ${joinFailures(failures)}.` : `${done} ${labelOf(provider, model)}.`;
+}
+
+function logUsage(feature, provider, model, usage, started, extra = "") {
+  const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(`[ai] ${feature}: ${provider} ${model}, ${usage.inputTokens} input + ${usage.outputTokens} output tokens, ${elapsed} s${extra}`);
+}
+
+async function generate(feature, { system, user, schema = null, maxTokens = 4000, temperature = 0.2 }) {
+  const { log, claude } = featureOf(feature);
+  const failures = [];
+  for (const provider of availableProviders()) {
+    const started = Date.now();
+    try {
+      const result =
+        provider === "ollama"
+          ? await ollamaGenerate(ollamaSettings(), { system, user, schema, maxTokens, temperature })
+          : await anthropicGenerate({ system, user, schema, maxTokens, claude });
+      logUsage(feature, provider, result.model, result.usage, started, result.attempts > 1 ? ` (${result.attempts} attempts)` : "");
+      return { output: result.output, usage: result.usage, provider, model: result.model, failures, notice: successNotice(feature, provider, result.model, failures) };
+    } catch (error) {
+      const failure = { provider, model: modelOf(provider, feature), reason: error.reason ?? "error" };
+      failures.push(failure);
+      console.error(`${log}: ${labelOf(provider, failure.model)} failed (${failure.reason}): ${error.message}`);
+      if (error.usage) logUsage(feature, provider, failure.model, error.usage, started, " (not used)");
+    }
+  }
+  return { output: null, usage: null, provider: null, model: null, failures, notice: rulesNotice(feature, failures) };
+}
+
+// The output as an object matching `schema` (a zod schema), or output: null when no provider
+// could produce one (the feature then uses its rules).
+//   feature     - a key of FEATURES (features.js): names it in logs and notices, picks Claude's model
+//   system/user - the prompts
+//   maxTokens   - the longest answer allowed
+//   temperature - Ollama's sampling temperature (see TEMPERATURE)
+// Returns { output, usage: { inputTokens, outputTokens }, provider, model, failures, notice }
+export const generateJSON = ({ feature, schema, ...request }) => generate(feature, { ...request, schema });
+
+// The same for plain text: output is a string (or null)
+export const generateText = ({ feature, ...request }) => generate(feature, { ...request, schema: null });
+
+// At startup: logs which providers will be used, and whether Ollama answers and has the model
+export async function checkAIProviders() {
+  const providers = configuredProviders();
+  if (!providers.length) {
+    console.log("AI: off (AI_PROVIDERS is empty or \"off\", or no provider is configured): every feature uses its rules");
+    return { providers, ollama: null };
+  }
+  console.log(`AI providers, in order: ${providers.join(" -> ")} -> rules`);
+  let ollama = null;
+  for (const provider of providers) {
+    if (provider === "anthropic") {
+      if (process.env.ANTHROPIC_API_KEY) console.log("Claude: ANTHROPIC_API_KEY is set");
+      else console.warn("Claude: listed in AI_PROVIDERS but ANTHROPIC_API_KEY is empty, so it's skipped");
+      continue;
+    }
+    const settings = ollamaSettings();
+    ollama = await checkOllama(settings);
+    if (ollama.ok) {
+      console.log(`Ollama: ${ollama.message} (timeout ${seconds(settings.timeoutMs)})`);
+    } else {
+      const next = providers.slice(providers.indexOf("ollama") + 1).find((name) => name !== "anthropic" || process.env.ANTHROPIC_API_KEY);
+      console.warn(`Ollama: ${ollama.message}. Using ${next ? NAMES[next] : "rules only"} until it's ready.`);
+      if (ollama.reason === "model_missing") console.warn(`  run: ollama pull ${settings.model}`);
+      else console.warn(`  Start Ollama (the app, or: ollama serve), then run: ollama pull ${settings.model}`);
+    }
+  }
+  return { providers, ollama };
+}

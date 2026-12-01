@@ -7,7 +7,7 @@ import { connectTestDb } from "./db.js";
 // Shared helpers for the API test suites.
 
 // Keys the tests must never use for real (they could cost money or send email). Tests that
-// need one (e.g. a fake Claude API) set it themselves.
+// need one (e.g. a fake Claude API or Ollama) set it themselves.
 const REAL_SERVICE_KEYS = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_BASE_URL",
@@ -16,6 +16,12 @@ const REAL_SERVICE_KEYS = [
   "CLOUDINARY_API_SECRET",
   "CLOUDINARY_URL",
   "RESEND_API_KEY",
+  // And never the Ollama on this computer: AI tests start a stand-in (helpers/fakeOllama.js)
+  "AI_PROVIDERS",
+  "OLLAMA_URL",
+  "OLLAMA_MODEL",
+  "OLLAMA_TIMEOUT_MS",
+  "OLLAMA_NUM_CTX",
 ];
 
 // Starts the real app (app.js) on a free port with a throwaway database.

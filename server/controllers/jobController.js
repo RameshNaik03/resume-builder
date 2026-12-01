@@ -6,7 +6,7 @@ import analyzeJob from "../services/jobs/analyzeJob.js";
 import tailorResume, { LANGUAGES, MAX_FEATURED_SKILLS, STRENGTHS, tailoringOptions } from "../services/jobs/tailorResume.js";
 import { baseResumeOf, defaultTitle, deleteApplications, versionsFor } from "../services/jobs/applications.js";
 import matchReport from "../services/jobs/matchReport.js";
-import { isAIEnabled } from "../services/ats/aiReview.js";
+import { isAIEnabled } from "../services/ai/index.js";
 import { applyOp } from "../services/ats/optimizationOps.js";
 import { checkRewrite, companyProblem } from "../services/ats/rewriteBullets.js";
 import resumeToText from "../services/ats/resumeToText.js";
@@ -100,7 +100,8 @@ function readTailorOptions(body = {}, preferences = {}) {
 async function readJob(req, res) {
   const job = req.body?.job ?? {};
   const description = readDescription(req, res, job.description);
-  const analysis = readAnalysis(job.analysis, description) ?? (await analyzeJob(description));
+  // (The AI notice is for the analysis step's page only; it isn't part of the saved analysis)
+  const { aiNotice: _notice, ...analysis } = readAnalysis(job.analysis, description) ?? (await analyzeJob(description));
   if (!analysis.mustHave.length && !analysis.niceToHave.length) {
     res.status(422);
     throw new Error("We couldn't find any skills in this job description to tailor to. Please paste the full description, including its requirements.");
@@ -156,6 +157,7 @@ export const tailorToJob = async (req, res) => {
     language: result.language,
     rejectedRewrites: result.rejectedRewrites.map(({ section, problem }) => ({ section, problem })),
     differences: result.differences,
+    aiNotice: result.aiNotice, // "Tailored with Ollama (qwen2.5:7b)", or why the rules did it
   };
   // The match is measured on the original resume: tailoring rewords and reorders, it never adds
   // a skill the resume didn't already show, so it can't change the honest match

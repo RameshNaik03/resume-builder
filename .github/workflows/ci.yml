@@ -57,6 +57,10 @@ jobs:
       - run: npm test
         env:
           TEST_MONGO_URI: mongodb://127.0.0.1:27017
+      # The AI suites again, against a stand-in for Ollama (no Ollama or Claude key needed)
+      - run: npm run test:ollama
+        env:
+          TEST_MONGO_URI: mongodb://127.0.0.1:27017
 
   client:
     name: Client lint, tests and build

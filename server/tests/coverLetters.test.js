@@ -8,7 +8,7 @@ import { findKnownSkills } from "../services/ats/keywords.js";
 import { findBannedPhrase } from "../services/coverLetters/bannedPhrases.js";
 import letterStrength from "../services/coverLetters/strength.js";
 import { checker, register, startApi } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 
 const JD = `Senior Backend Engineer
 Northbeam is hiring a Senior Backend Engineer to join our payments platform team in London.
@@ -394,7 +394,7 @@ test("cover letters", async (t) => {
   await call("POST", "/jobs/confirm-skill", aiToken, { jobId: aiJobId, skill: "Kubernetes", note: NOTE, placement: "skills" });
 
   let reply;
-  const fake = await startFakeClaude(() => reply);
+  const fake = await startFakeAI(() => reply);
   t.after(() => fake.close());
 
   const honestParts = {

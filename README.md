@@ -40,11 +40,11 @@ A full stack resume builder: create professional, ATS-friendly resumes with a li
 - **Profile photo** (optional): upload, crop, and choose its shape, size and border; stored on Cloudinary
 - **Autosave**: 2 seconds after you stop typing, with a "Saving… / Saved / Unsaved changes" indicator, Ctrl+S, and a warning before leaving with unsaved changes
 - **PDF download**: selectable, ATS-readable text with clickable links and the template's fonts. Entries don't split across pages, a heading never ends a page, a job title stays with its first two bullets, and a list never leaves a single item alone at the top or bottom of a page
-- **Import an existing resume** (PDF or DOCX): read with the Claude API when a key is set, otherwise with a rule-based parser, into an editable resume
+- **Import an existing resume** (PDF or DOCX): read by an AI model when one is configured (a local Ollama model or the Claude API), otherwise with a rule-based parser, into an editable resume
 
 **ATS tools**
 
-- **ATS checker** (`/ats-checker`, no login needed): upload a resume or pick a saved one, optionally paste a job description, and get an explainable score out of 100 (parseability, structure, content, keywords, polish) with a fix for every failed check, matched/missing keywords and the text an ATS actually reads. A Claude API key adds AI content judgments and tailored suggestions
+- **ATS checker** (`/ats-checker`, no login needed): upload a resume or pick a saved one, optionally paste a job description, and get an explainable score out of 100 (parseability, structure, content, keywords, polish) with a fix for every failed check, matched/missing keywords and the text an ATS actually reads. With AI configured (Ollama or Claude), it adds AI content judgments and tailored suggestions
 - **ATS optimizer**: creates an improved copy (standard headings, one date format, newest job first, stronger bullets) without changing the original. AI rewrites are checked so they never invent numbers, skills or employers; where a number would help, a `[X%]` placeholder is added and highlighted until you fill it in
 - **Review screen**: the score before and after, the original and optimized resume side by side with every change highlighted, accept or reject each change (rejecting undoes it exactly), skills from the job to add if you have them, and Re-score. Once you edit the copy in the editor, the decisions become read-only
 - **ATS badge** on each dashboard card, with a one-click Re-check
@@ -70,7 +70,7 @@ A full stack resume builder: create professional, ATS-friendly resumes with a li
 | Frontend | React 19, Vite, Tailwind CSS v4, React Router, React Hook Form, Axios, Tiptap (rich text), dnd kit (drag and drop), react-easy-crop, react-to-print, react-hot-toast |
 | Backend | Node.js, Express 5, JWT (jsonwebtoken), bcryptjs, express-rate-limit, Multer, pdf-parse + pdf.js and Mammoth (reading PDF/DOCX), sanitize-html, Zod |
 | Database | MongoDB Atlas with Mongoose (MongoDB in Docker for local development) |
-| Services | Claude API (AI import and ATS feedback, optional), Cloudinary (photos), Resend (password reset emails) |
+| Services | Ollama (local AI, optional) and/or the Claude API (optional) for import, ATS feedback, tailoring and cover letters; Cloudinary (photos); Resend (password reset emails) |
 | Testing and CI | Node's test runner, Puppeteer (browser tests), GitHub Actions |
 
 ---
@@ -111,6 +111,7 @@ resume-builder/
     ├── routes/                  # authRoutes, accountRoutes, resumeRoutes, atsRoutes, jobRoutes, coverLetterRoutes
     ├── validation/schemas.js    # The shape of every route's request body (Zod)
     ├── services/
+    │   ├── ai/                  # The AI provider layer: Ollama and Claude behind one interface, fallback chain, notices
     │   ├── import/              # Text extraction from PDF/DOCX, AI and rule-based parsers, design detection, originals
     │   ├── ats/                 # Scoring, keywords, optimizer, AI review and rewrites
     │   ├── jobs/                # Job analysis, tailoring, match report, applications
@@ -156,7 +157,7 @@ All routes are prefixed with `/api`. 🔒 = requires `Authorization: Bearer <tok
 | GET | `/resumes/:id/original` | The uploaded PDF or DOCX an imported resume came from, unchanged (`?download=1` to save it instead of showing it; owner only, never cached) | 🔒 |
 | GET | `/resumes/:id/original/preview` | A DOCX original as HTML, `{ html }`, to show it in the app (`400` for a PDF, which the client draws from the file itself) | 🔒 |
 | POST / DELETE | `/resumes/:id/photo` | Upload (multipart `photo`, rate limited) or remove the resume's photo | 🔒 |
-| POST | `/ats/analyze` | Score a resume for ATS out of 100 (multipart: `file` or, when logged in, `resumeId`; optional `jobDescription` and `jobTitle`). Returns the grade, five scored categories with every check's reason and fix, matched/missing keywords, the text an ATS sees (`atsView`) and the parsed resume. With `ANTHROPIC_API_KEY` set, AI judges content quality and writes tailored fixes. Rate limited; nothing is saved | Optional |
+| POST | `/ats/analyze` | Score a resume for ATS out of 100 (multipart: `file` or, when logged in, `resumeId`; optional `jobDescription` and `jobTitle`). Returns the grade, five scored categories with every check's reason and fix, matched/missing keywords, the text an ATS sees (`atsView`) and the parsed resume. With AI configured, it judges content quality and writes tailored fixes. Rate limited; nothing is saved | Optional |
 | POST | `/ats/optimize` | Create an improved copy of a resume (JSON: `resumeId`, or `parsedResume` from `/analyze`; optional `failedChecks`, `jobDescription`). Fixes structure (standard headings, one date format, newest job first, contact details in the body), rewrites weak bullets with AI when available (never inventing numbers, skills or employers), and adds job skills to Skills only when the resume already shows them. Saves a new resume in an ATS-friendly Basic template and returns every change (`{ id, section, before, after, reason }`), skills to consider adding, and the score before and after. Rate limited; the original is never changed | 🔒 |
 | PATCH | `/ats/review/:resumeId` | The review step (JSON: `decisions` `[{ id, status }]` and/or `selectedSkills`). Accepting or rejecting rebuilds the copy from the original plus every change that isn't rejected; `409` once the copy has been edited in the editor. Ticked skills are added to (or removed from) the resume as it is | 🔒 |
 | POST | `/ats/rescore/:resumeId` | Score a resume as it is now against the job it was last checked for, and save it as its ATS badge (rate limited) | 🔒 |
@@ -235,6 +236,37 @@ npm run dev     # http://localhost:5173
 
 Open http://localhost:5173 and create an account.
 
+### 5. Optional: AI with Ollama (free, runs on your computer)
+
+Every feature works without AI, using rule-based versions. With AI, imports are read more accurately, the ATS checker judges content and writes tailored fixes, and tailoring and cover letters are reworded for the job. [Ollama](https://ollama.com) runs a model locally: no API key, and nothing leaves your computer.
+
+1. Install Ollama from [ollama.com/download](https://ollama.com/download) (Windows, macOS, Linux) and start it (the app, or `ollama serve`).
+2. Pull a model. `qwen2.5:7b` (about 4.7 GB) works well and needs about 8 GB of free memory:
+
+   ```bash
+   ollama pull qwen2.5:7b
+   ollama list            # it should be listed
+   ```
+
+3. Add to `server/.env`:
+
+   ```env
+   AI_PROVIDERS=ollama
+   OLLAMA_URL=http://localhost:11434
+   OLLAMA_MODEL=qwen2.5:7b
+   OLLAMA_TIMEOUT_MS=120000
+   ```
+
+4. Restart the server. It checks Ollama at startup and logs either `Ollama: reachable at http://localhost:11434, model qwen2.5:7b is pulled`, or what's wrong (`run: ollama pull qwen2.5:7b`, or how to start it) and uses the rules until Ollama is ready. It checks again once a minute, so you don't need to restart after starting Ollama.
+
+How it behaves:
+
+- **Providers in order.** `AI_PROVIDERS` is an ordered list: `ollama`, `anthropic` (the Claude API, with `ANTHROPIC_API_KEY`) or `ollama,anthropic`. On an error, a timeout or output that isn't valid, the next provider is tried, then the rules. Empty or `off` means rules only. If it isn't set, Claude is used when `ANTHROPIC_API_KEY` is set, as before.
+- **Notices.** Each result says what did the work, e.g. "Tailored with Ollama (qwen2.5:7b)." or "Ollama (qwen2.5:7b) took longer than 120 seconds (the local model may be too slow on this computer), so this was tailored with rules only."
+- **Speed.** On a laptop without a GPU, tailoring can take a minute or two. If you see timeout notices, raise `OLLAMA_TIMEOUT_MS` or try a smaller model (`ollama pull qwen2.5:3b`, then `OLLAMA_MODEL=qwen2.5:3b`). `OLLAMA_NUM_CTX` (default 16384 tokens) sets the context window: requests that wouldn't fit are refused rather than silently cut.
+- **Same safety checks.** Ollama's output goes through exactly the same checks as Claude's: rewrites that add numbers, skills, companies or titles are dropped (and logged with the reason), and a result is used whole or not at all.
+- **Logs.** Each AI request logs its feature, provider, model, token counts (`prompt_eval_count`, `eval_count`) and time, never the resume's content.
+
 ### Deploying
 
 - **Server** (e.g. Render or Railway): root directory `server`, build `npm ci`, start `npm start`, health check path `/api/health`. Set `NODE_ENV=production`, `MONGO_URI` (Atlas), `JWT_SECRET` (32+ random characters) and `CLIENT_URL` (the client's URL), plus the optional keys from `.env.example`. The server refuses to start if a required setting is missing or the secret is too weak, and lists what to fix in the log.
@@ -249,6 +281,7 @@ All server tests use Node's built-in test runner. Run them in `server/`:
 ```bash
 npm run lint              # oxlint (warnings fail, as in CI)
 npm test                  # all fast suites (~15 s)
+npm run test:ollama       # the AI suites again, against a stand-in for Ollama
 npm run test:e2e          # browser tests: ATS checker and review, Fit to one page, tailoring, cover letters, Settings, the app shell... (~6 min)
 npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 ```
@@ -266,6 +299,7 @@ npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 | ATS scoring | `ats-scoring.test.js` | Individual checks on resume text: technology names (Node.js, React Native, job keywords) aren't counted as overused words, suggestions fit the repeated word; contact details at the top, with partial points and a precise message when location or LinkedIn is missing; job titles match exactly, closely (other seniority, Developer = Engineer) or as a related role; seniority and job-ad words aren't keywords; a product/project line under a job is its subtitle, not a bullet |
 | ATS analyze | `ats-analyze.test.js` | The score: validation, categories and checks, job description keywords, risky layouts (columns, tables, headers, scans), saved resumes, the AI review, rate limit |
 | ATS review | `ats-review.test.js` | The optimizer's review step: the review saved on the new resume, rejecting each kind of change reverts it exactly (and accepting re-applies it), accept all / reject all, the skills checklist, re-scoring, the dashboard badge, locking the decisions once the resume is edited in the editor (ticked skills and re-scoring still work and keep the edits) |
+| AI providers | `ai-providers.test.js` | The AI layer against a stand-in Ollama server: a valid answer (stream off, the JSON schema as `format`, temperature, token usage logged); invalid JSON retried once, then used; invalid twice, or JSON that doesn't match the schema, falls back to the rules; an answer cut off is never used; a prompt too long for the context window isn't sent; the model not pulled (startup check prints `run: ollama pull`), the server down and a timeout, each with its notice; the fallback chain Ollama → Claude → rules in the configured order; `AI_PROVIDERS` parsing and warnings; logs never contain the model's output; an import through the API (never half a resume saved) |
 | Request validation | `validation.test.js` | Every field of every route that reads a body, sent as a number, a list, an object or `null` (a list of numbers for list fields, text for object fields), and every required field left out: always a `400` naming the field, never a `500`. Also a JSON list as the body, a repeated multipart field, and that well-formed requests still reach the controllers' own checks |
 | Design detection | `design-detection.test.js` | Reading an uploaded resume's design from fixture files with a known design (`fixtures/design/make-fixtures.mjs`): serif or sans, the accent colour, one or two columns, header alignment, section order and the user's own headings, bullets and a photo, in PDF and DOCX; a file whose design can't be read gives `null`, never an error |
 | Uploaded originals | `original-files.test.js` | An imported resume's original file: stored unchanged and private to its owner, shown and downloaded through `GET /resumes/:id/original`, the DOCX preview, the ATS check on the original, never carried into copies, deleted with its resume |
@@ -303,13 +337,15 @@ What the tests need:
 - **MongoDB** at `mongodb://127.0.0.1:27017`. If nothing answers there, the tests run `docker compose up -d --wait` (the same as `npm run db:up`). To use another server, set `TEST_MONGO_URI`. Every run uses throwaway databases and deletes them at the end.
 - **For the browser tests:** Edge or Chrome installed (found automatically, or set `BROWSER_PATH`) and ports 5055 and 5174 free (your dev servers on 5000 and 5173 can keep running; change the ports with `API_PORT` / `CLIENT_PORT`).
 
-No real keys are used: the fast suites never read `server/.env` (they load `app.js` directly), the browser tests start `server.js` with the AI, photo and email keys blanked out, and where a test needs those services it uses local stand-ins. Test files are fictional (`server/tests/fixtures/`; `ats/make-fixtures.cjs` rebuilds the ATS ones). The browser tests save screenshots, PDFs and extracted text in your temp folder under `resume-builder-e2e/`, for when a check fails.
+**The AI suites run twice:** `npm test` runs them against a stand-in for the Claude API, and `npm run test:ollama` runs the same files (the same safety checks) against a stand-in for Ollama (`tests/helpers/fakeOllama.js`, chosen by `tests/ollama.env`). Neither needs Ollama installed or a Claude key.
+
+No real keys are used: the fast suites never read `server/.env` (they load `app.js` directly), the browser tests start `server.js` with the AI, photo and email keys blanked out (and `AI_PROVIDERS=off`, so a local Ollama is never used), and where a test needs those services it uses local stand-ins. Test files are fictional (`server/tests/fixtures/`; `ats/make-fixtures.cjs` rebuilds the ATS ones). The browser tests save screenshots, PDFs and extracted text in your temp folder under `resume-builder-e2e/`, for when a check fails.
 
 ### Continuous integration (GitHub Actions)
 
 | Workflow | Runs on | What it runs |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | Every push | The server's `npm run lint` and `npm test` (with a MongoDB service container), and the client's lint, unit tests and build |
+| [CI](.github/workflows/ci.yml) | Every push | The server's `npm run lint`, `npm test` and `npm run test:ollama` (with a MongoDB service container), and the client's lint, unit tests and build |
 | [Browser tests](.github/workflows/browser-tests.yml) | Pull requests to `main`, or by hand from the Actions tab ("Run workflow") | `test:roundtrip` and `test:e2e` side by side, with Chrome installed on the runner. If a suite fails, its screenshots and PDFs are uploaded as an artifact |
 
 CI installs packages with `npm ci` from `package-lock.json`, so commit that file when you add or update a package.

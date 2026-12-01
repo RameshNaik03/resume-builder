@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useReactToPrint } from "react-to-print";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileText, XCircle } from "lucide-react";
 import toast from "../utils/toast";
+import { showAiNotice } from "../utils/aiNotice";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
@@ -271,6 +272,7 @@ function NewLetter() {
         recipientSalutation: options.recipientName.trim() ? options.recipientSalutation : "",
         salary: options.language === "de" ? options.salary : "",
       });
+      showAiNotice(data.aiNotice); // Which AI wrote it, or why the templates did
       toast.success(data.placeholders.length ? `Letter written. Fill in ${data.placeholders.length} marked ${data.placeholders.length === 1 ? "spot" : "spots"} before sending.` : "Letter written.");
       navigate(`/cover-letters/${data.coverLetter._id}`);
     } catch (error) {
@@ -426,6 +428,7 @@ function LetterEditor({ id }) {
         recipientSalutation: letter.recipientName.trim() ? letter.recipientSalutation : "",
       });
       setLetter(data.coverLetter);
+      showAiNotice(data.aiNotice);
       toast.success("Letter rewritten");
     } catch (error) {
       toast.error(getErrorMessage(error));

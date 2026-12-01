@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Trash2 } from "lucide-react";
 import toast from "../utils/toast";
+import { showAiNotice } from "../utils/aiNotice";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
@@ -103,6 +104,7 @@ function TailorFlow() {
     setBusy(true);
     try {
       const { data } = await api.post("/jobs/analyze", { jobDescription: description });
+      showAiNotice(data.analysis.aiNotice); // Which AI read the job, or why the rules did
       setAnalysis(data.analysis);
       setAiEnabled(data.aiEnabled);
       setStep("check");
@@ -600,7 +602,9 @@ function reportNotes(job) {
     });
   }
   const aiOff = tailoring ? tailoring.tailoredWith !== "rules+ai" : aiEnabled === false;
-  if (aiOff) notes.push({ id: "ai-off-note", tone: "warning", title: AI_OFF_NOTE });
+  // tailoring.aiNotice: which AI provider and model tailored it, or why the rules did (e.g. the
+  // local model was too slow); not saved for jobs tailored before providers existed
+  if (aiOff) notes.push({ id: "ai-off-note", tone: "warning", title: AI_OFF_NOTE, body: tailoring?.aiNotice && <p data-testid="ai-notice">{tailoring.aiNotice}</p> });
   if (tailoring && !aiOff) {
     const dropped = tailoring.rejectedRewrites ?? [];
     const strength = STRENGTHS.find((option) => option.value === tailoring.strength)?.label ?? "Balanced";
@@ -609,7 +613,7 @@ function reportNotes(job) {
       tone: "info",
       title: (
         <>
-          Tailored with AI · {strength} ·{" "}
+          <span data-testid="ai-notice">{tailoring.aiNotice?.replace(/\.$/, "") ?? "Tailored with AI"}</span> · {strength} ·{" "}
           <span data-testid="rewrites-dropped" data-count={dropped.length}>
             {dropped.length === 1 ? "1 rewrite" : `${dropped.length} rewrites`} dropped by the safety check
           </span>

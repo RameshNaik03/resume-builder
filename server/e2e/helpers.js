@@ -188,6 +188,7 @@ export async function startStack(t, name) {
       CLIENT_URL: APP,
       JWT_SECRET: "e2e-test-secret",
       ANTHROPIC_API_KEY: "",
+      AI_PROVIDERS: "off", // Never the Ollama on this computer (server/.env may list it)
       CLOUDINARY_CLOUD_NAME: "",
       CLOUDINARY_API_KEY: "",
       CLOUDINARY_API_SECRET: "",

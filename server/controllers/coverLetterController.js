@@ -4,7 +4,7 @@ import Resume from "../models/Resume.js";
 import Job from "../models/Job.js";
 import generateLetter, { letterFacts, letterSubject } from "../services/coverLetters/generateLetter.js";
 import letterStrength from "../services/coverLetters/strength.js";
-import { isAIEnabled } from "../services/ats/aiReview.js";
+import { isAIEnabled } from "../services/ai/index.js";
 
 // Cover letters: CRUD for the logged-in user's own letters, and generating one for a tailored
 // resume and its job (see services/coverLetters/generateLetter.js). A letter's resume and job
@@ -140,7 +140,7 @@ async function writeLetter(resume, job, options) {
       companyName: job.analysis?.company ?? "",
       subject: letterSubject(job.analysis?.title, options.language),
     },
-    meta: { placeholders: result.placeholders, words: result.words, evidenceWords: result.evidenceWords, generatedWith: result.generatedWith, aiRejected: result.aiRejected },
+    meta: { placeholders: result.placeholders, words: result.words, evidenceWords: result.evidenceWords, generatedWith: result.generatedWith, aiRejected: result.aiRejected, aiNotice: result.aiNotice },
   };
 }
 
@@ -150,7 +150,8 @@ async function writeLetter(resume, job, options) {
 // Writes a letter from the resume and the job (its analysis and the skills the user confirmed,
 // with their notes) and saves it, with three opening options. Unknown facts become [placeholders];
 // a missing "Why this company?" answer is a placeholder too, never an invented reason.
-// Returns { coverLetter (with its strength check), placeholders, words, generatedWith, aiRejected }.
+// Returns { coverLetter (with its strength check), placeholders, words, generatedWith, aiRejected,
+// aiNotice (which AI provider and model wrote it, or why the templates did) }.
 export const generateCoverLetter = async (req, res) => {
   const job = await findOwned(Job, req, res, req.body?.jobId, "Job");
   const resume = await findOwned(Resume, req, res, req.body?.resumeId ?? job.tailoredResumeId, "Resume");

@@ -5,7 +5,8 @@ import resumeToText from "../services/ats/resumeToText.js";
 import inspectFile from "../services/ats/inspectFile.js";
 import savedResumeLayout from "../services/ats/savedResumeLayout.js";
 import scoreResume, { totals } from "../services/ats/scoreResume.js";
-import aiReview, { isAIEnabled } from "../services/ats/aiReview.js";
+import aiReview from "../services/ats/aiReview.js";
+import { isAIEnabled, rulesNotice } from "../services/ai/index.js";
 import buildOptimizedResume from "../services/ats/optimizeResume.js";
 import scoreContent from "../services/ats/scoreContent.js";
 import { buildContent } from "../services/ats/optimizationOps.js";
@@ -126,7 +127,8 @@ export const analyzeResume = async (req, res) => {
 
   // Step 3: optional AI review. Its content judgments replace the rule points for those
   // checks only (each check keeps its rulePoints), and its fixes replace the generic ones.
-  const ai = isAIEnabled() && atsView ? await aiReview({ text: atsView, jobDescription, checks: result.checks }) : null;
+  const { review: ai, notice: aiNotice } =
+    isAIEnabled() && atsView ? await aiReview({ text: atsView, jobDescription, checks: result.checks }) : { review: null, notice: atsView ? rulesNotice("ats-review") : null };
   let checks = result.checks.map((c) => ({ ...c, rulePoints: c.points, judgedBy: "rules" }));
   if (ai) {
     const judgments = new Map(ai.contentChecks.map((j) => [j.id, j]));
@@ -170,6 +172,7 @@ export const analyzeResume = async (req, res) => {
     },
     ai: ai && { summary: ai.summary, strengths: ai.strengths, weakBullets: ai.weakBullets },
     analyzedWith: ai ? "rules+ai" : "rules",
+    aiNotice, // Which provider and model reviewed it, or why the rules did it alone
   });
 };
 
@@ -282,6 +285,7 @@ export const optimizeResume = async (req, res) => {
     skillsToConsider: result.skillsToConsider,
     scores,
     optimizedWith: result.optimizedWith,
+    aiNotice: result.aiNotice ?? (isAIEnabled() ? null : rulesNotice("optimize")), // Which provider and model, or why the rules alone
     rewritesRejected: result.rejectedRewrites.length, // AI rewrites dropped by the safety checks
   });
 };

@@ -6,7 +6,7 @@ import { findKnownSkills } from "../services/ats/keywords.js";
 import { checkRewrite } from "../services/ats/rewriteBullets.js";
 import resumeToText from "../services/ats/resumeToText.js";
 import { checker, DOCX, PDF, readFixture, register, startApi } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 
 const isChange = (change) => ["id", "section", "before", "after", "reason"].every((key) => typeof change[key] === "string" && change[key]);
 const sortedJson = (object) => JSON.stringify(Object.fromEntries(Object.entries(object).sort()));
@@ -141,7 +141,7 @@ test("ATS optimize", async (t) => {
   // Only weak bullets are sent: "Worked on...", "Containerised..." (no known action verb) and
   // "I led..." (pronoun). The unsafe rewrites come first, so a later safe one still wins.
   let fakeMode = "ok";
-  const claude = await startFakeClaude((request) => {
+  const claude = await startFakeAI((request) => {
     if (fakeMode === "error") return { status: 500, error: "api_error" };
     const content = request.messages[0].content;
     const ids = Object.fromEntries([...content.matchAll(/- id: (\S+)\n {2}text: (.*)/g)].map((m) => [m[2], m[1]]));

@@ -4,6 +4,7 @@ import app from "./app.js";
 import connectDB from "./config/db.js";
 import checkEnv from "./config/checkEnv.js";
 import { retryPendingDeletions } from "./services/photoStorage.js";
+import { checkAIProviders } from "./services/ai/index.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -14,6 +15,10 @@ const startServer = async () => {
   const server = app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
+
+  // Which AI providers will be used, and whether Ollama answers and has its model (in the
+  // background: the server works without them)
+  checkAIProviders().catch((error) => console.error("Checking the AI providers failed:", error.message));
 
   // Cloudinary photos whose deletion failed earlier: try again (in the background)
   retryPendingDeletions()

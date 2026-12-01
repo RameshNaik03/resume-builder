@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, FileText, X } from "lucide-react";
 import toast from "../utils/toast";
+import { showAiNotice } from "../utils/aiNotice";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
@@ -241,6 +242,7 @@ export default function AtsChecker() {
         failedChecks: result.checks.filter((check) => !check.passed).map((check) => check.id),
         jobDescription: analyzedJobDescription,
       });
+      showAiNotice(data.aiNotice); // Which AI rewrote the bullets, or why the rules did
       // Next: the review screen (changes to accept or reject); the same data is saved on the resume
       navigate(`/ats/review/${data.resume._id}`, { state: { optimization: data } });
     } catch (err) {

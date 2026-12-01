@@ -7,7 +7,7 @@
 //     different headlines, summaries and bullets; the strength decides how many bullets
 import { test } from "node:test";
 import { checker } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 import tailorResume, { splitSentences, statedYears } from "../services/jobs/tailorResume.js";
 import { analyzeJobWithRules } from "../services/jobs/analyzeJob.js";
 import matchReport from "../services/jobs/matchReport.js";
@@ -153,7 +153,7 @@ test("tailoring safety check: skills from the same job only", async (t) => {
 test("AI tailoring: different jobs get different resumes", async (t) => {
   const check = checker(t);
   let answer = () => ({});
-  const fake = await startFakeClaude((request) => answer(request.messages[0].content));
+  const fake = await startFakeAI((request) => answer(request.messages[0].content));
   t.after(() => fake.close());
   t.mock.method(console, "info", () => {}); // Dropped rewrites are logged
   // A bullet's id in the request, by its start ("- id: <id>\n  rewrite: yes|no\n  text: <text>")

@@ -1,0 +1,272 @@
+// The AI provider layer (services/ai/): Ollama through a local stand-in (helpers/fakeOllama.js),
+// so neither Ollama nor a Claude key is needed:
+//   - Ollama: a valid answer; invalid JSON, then a retry; the model not pulled; the server down;
+//     a timeout; an answer cut off; a request too long for the context window
+//   - the fallback chain: Ollama -> Claude -> rules, with notices naming the provider and model
+//   - AI_PROVIDERS parsing, the startup health check, and logs that never contain resume content
+//   - through the API: an import with Ollama, and one that's cut off (never half a resume saved)
+import { test } from "node:test";
+import http from "node:http";
+import { once } from "node:events";
+import { z } from "zod";
+import { checker, PDF, readFixture, register, startApi } from "./helpers/api.js";
+import { startFakeOllama } from "./helpers/fakeOllama.js";
+import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { checkAIProviders, generateJSON, generateText, isAIEnabled, rulesNotice } from "../services/ai/index.js";
+import { configuredProviders, unknownProviders } from "../services/ai/config.js";
+import { resetOllamaHealth } from "../services/ai/ollama.js";
+import { findEnvWarnings } from "../config/checkEnv.js";
+import tailorResume from "../services/jobs/tailorResume.js";
+import { analyzeJobWithRules } from "../services/jobs/analyzeJob.js";
+
+const AI_KEYS = ["AI_PROVIDERS", "OLLAMA_URL", "OLLAMA_MODEL", "OLLAMA_TIMEOUT_MS", "OLLAMA_NUM_CTX", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
+const clearAIEnv = () => {
+  for (const key of AI_KEYS) delete process.env[key];
+  resetOllamaHealth();
+};
+
+const Schema = z.object({ title: z.string(), skills: z.array(z.string()) });
+const VALID = { title: "Backend Engineer", skills: ["Node.js", "Kafka"] };
+const request = (overrides = {}) => ({ feature: "tailor", system: "You tailor resumes.", user: "<resume>\nPriya Sharma\n</resume>", schema: Schema, maxTokens: 1000, temperature: 0.2, ...overrides });
+
+// Captures console output during fn (and keeps it off the test output)
+async function captureLogs(fn) {
+  const lines = [];
+  const saved = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  for (const level of Object.keys(saved)) console[level] = (...args) => lines.push(args.join(" "));
+  try {
+    return { result: await fn(), lines };
+  } finally {
+    Object.assign(console, saved);
+  }
+}
+
+// A port nothing listens on (for "Ollama isn't running")
+async function closedPort() {
+  const server = http.createServer().listen(0);
+  await once(server, "listening");
+  const { port } = server.address();
+  server.close();
+  await once(server, "close");
+  return `http://localhost:${port}`;
+}
+
+test("Ollama provider", async (t) => {
+  const check = checker(t);
+  clearAIEnv();
+  t.after(clearAIEnv);
+
+  // ---------- A valid answer ----------
+  let fake = await startFakeOllama(() => VALID);
+  let { result, lines } = await captureLogs(() => generateJSON(request()));
+  const sent = fake.requests[0];
+  await check("success -> the parsed object, provider and model", JSON.stringify(result.output) === JSON.stringify(VALID) && result.provider === "ollama" && result.model === "qwen2.5:7b", result);
+  await check("  usage from prompt_eval_count and eval_count", result.usage.inputTokens === 120 && result.usage.outputTokens === 45, result.usage);
+  await check("  notice names the provider and model", result.notice === "Tailored with Ollama (qwen2.5:7b).", result.notice);
+  await check("  /api/chat with stream: false, system + user messages", sent.stream === false && sent.messages[0].role === "system" && sent.messages[1].role === "user" && sent.model === "qwen2.5:7b", sent);
+  await check("  the JSON schema is sent as format", sent.format?.type === "object" && sent.format.properties?.skills?.type === "array" && !("$schema" in sent.format), sent.format);
+  await check("  temperature, num_predict and num_ctx sent", sent.options.temperature === 0.2 && sent.options.num_predict === 1000 && sent.options.num_ctx === 16384, sent.options);
+  await check("  token usage logged per feature", lines.some((line) => line.includes("[ai] tailor: ollama qwen2.5:7b, 120 input + 45 output tokens")), lines);
+  fake.close();
+
+  // ---------- Plain text: no format ----------
+  fake = await startFakeOllama(() => ({ raw: "Dear Hiring Manager," }));
+  ({ result } = await captureLogs(() => generateText(request({ feature: "cover-letter", schema: undefined, temperature: 0.6 }))));
+  await check("generateText -> the text, without a format", result.output === "Dear Hiring Manager," && !("format" in fake.requests[0]) && fake.requests[0].options.temperature === 0.6, result);
+  fake.close();
+
+  // ---------- Invalid JSON, then a retry ----------
+  let calls = 0;
+  fake = await startFakeOllama(() => (++calls === 1 ? { raw: "Sure! Here is the JSON: {title: SECRET-RESUME-TEXT" } : VALID));
+  ({ result, lines } = await captureLogs(() => generateJSON(request())));
+  await check("invalid JSON -> retried once, then used", result.output?.title === "Backend Engineer" && fake.requests.length === 2, { result, requests: fake.requests.length });
+  await check("  usage counts both attempts", result.usage.inputTokens === 240 && result.usage.outputTokens === 90, result.usage);
+  await check("  the retry is logged", lines.some((line) => line.includes("(2 attempts)")), lines);
+  await check("  the bad output never reaches the log", !lines.some((line) => line.includes("SECRET-RESUME-TEXT")), lines);
+  fake.close();
+
+  // ---------- Invalid twice (and an answer that's JSON but not the schema) -> rules ----------
+  fake = await startFakeOllama(() => ({ raw: "not json at all" }));
+  ({ result, lines } = await captureLogs(() => generateJSON(request())));
+  await check("invalid twice -> output null (the rules take over)", result.output === null && result.failures[0]?.reason === "invalid_output" && fake.requests.length === 2, result);
+  await check("  notice: why, and that the rules did it", result.notice === "Ollama (qwen2.5:7b) gave an answer that couldn't be used, so this was tailored with rules only.", result.notice);
+  await check("  the failure is logged with the feature's name", lines.some((line) => line.startsWith("AI tailoring: Ollama (qwen2.5:7b) failed (invalid_output)")), lines);
+  fake.close();
+  fake = await startFakeOllama(() => ({ title: 42 }));
+  ({ result, lines } = await captureLogs(() => generateJSON(request())));
+  await check("JSON that doesn't match the schema -> retried, then rules", result.output === null && result.failures[0]?.reason === "invalid_output" && fake.requests.length === 2 && lines.some((line) => /didn't match the schema \(title/.test(line)), lines);
+  fake.close();
+
+  // ---------- Cut off at num_predict: never half a result ----------
+  fake = await startFakeOllama(() => ({ doneReason: "length", raw: '{"title": "Backend' }));
+  ({ result } = await captureLogs(() => generateJSON(request())));
+  await check("an answer cut off -> too_long, not used, not retried", result.output === null && result.failures[0]?.reason === "too_long" && fake.requests.length === 1, result);
+  fake.close();
+
+  // ---------- Too long for the context window: refused before sending ----------
+  fake = await startFakeOllama(() => VALID);
+  process.env.OLLAMA_NUM_CTX = "1000";
+  ({ result } = await captureLogs(() => generateJSON(request({ user: "x".repeat(6000) }))));
+  delete process.env.OLLAMA_NUM_CTX;
+  await check("a prompt larger than OLLAMA_NUM_CTX -> too_long, nothing sent (Ollama would cut the system prompt)", result.output === null && result.failures[0]?.reason === "too_long" && fake.requests.length === 0, result);
+  fake.close();
+
+  // ---------- The model isn't pulled ----------
+  fake = await startFakeOllama(() => ({ status: 404, error: 'model "qwen2.5:7b" not found, try pulling it first' }), { models: ["llama3.2:3b"] });
+  ({ result, lines } = await captureLogs(() => checkAIProviders()));
+  await check("startup check: model missing -> says so, with the pull command", result.ollama.ok === false && result.ollama.reason === "model_missing" && lines.some((line) => line.includes("run: ollama pull qwen2.5:7b")), lines);
+  await check("  then AI is off (rules only)", isAIEnabled() === false);
+  await check("  and pages say why", rulesNotice("tailor") === "Ollama (qwen2.5:7b) isn't installed (run: ollama pull qwen2.5:7b), so this was tailored with rules only.", rulesNotice("tailor"));
+  resetOllamaHealth(); // Not checked yet: the request itself finds out
+  ({ result } = await captureLogs(() => generateJSON(request())));
+  await check("a request to a missing model -> model_missing, then AI off", result.output === null && result.failures[0]?.reason === "model_missing" && isAIEnabled() === false, result);
+  fake.close();
+
+  // "qwen2.5" is "qwen2.5:latest"
+  fake = await startFakeOllama(() => VALID, { model: "qwen2.5", models: ["qwen2.5:latest"] });
+  ({ result, lines } = await captureLogs(() => checkAIProviders()));
+  await check("startup check: model pulled -> reachable, AI on", result.ollama.ok && isAIEnabled() && lines.some((line) => /Ollama: reachable at .*, model qwen2\.5 is pulled/.test(line)), lines);
+  fake.close();
+
+  // ---------- The server is down ----------
+  clearAIEnv();
+  process.env.AI_PROVIDERS = "ollama";
+  process.env.OLLAMA_URL = await closedPort();
+  ({ result, lines } = await captureLogs(() => generateJSON(request())));
+  await check("server down -> unavailable, rules", result.output === null && result.failures[0]?.reason === "unavailable", result);
+  await check("  notice says Ollama isn't running", result.notice === "Ollama (qwen2.5:7b) isn't running, so this was tailored with rules only.", result.notice);
+  await check("  then AI is off until it's back", isAIEnabled() === false);
+  resetOllamaHealth();
+  ({ result, lines } = await captureLogs(() => checkAIProviders()));
+  await check("startup check: not reachable -> says so, how to start it, and rules only", result.ollama.reason === "unavailable" && lines.some((line) => /Ollama: not reachable at .*Using rules only/.test(line)) && lines.some((line) => line.includes("ollama serve")), lines);
+  clearAIEnv();
+
+  // ---------- A timeout ----------
+  fake = await startFakeOllama(() => ({ delayMs: 3000, answer: VALID }), { timeoutMs: 1000 });
+  const started = Date.now();
+  ({ result } = await captureLogs(() => generateJSON(request())));
+  await check("too slow -> timeout after OLLAMA_TIMEOUT_MS, rules", result.output === null && result.failures[0]?.reason === "timeout" && Date.now() - started < 2500, { result, ms: Date.now() - started });
+  await check(
+    "  a clear notice that the local model is too slow",
+    result.notice === "Ollama (qwen2.5:7b) took longer than 1 second (the local model may be too slow on this computer), so this was tailored with rules only.",
+    result.notice
+  );
+  await check("  a timeout doesn't turn AI off (the next request may be quicker)", isAIEnabled() === true);
+  fake.close();
+});
+
+test("fallback chain: Ollama -> Claude -> rules", async (t) => {
+  const check = checker(t);
+  clearAIEnv();
+  t.after(clearAIEnv);
+
+  // Ollama gives invalid output twice; Claude answers
+  const claude = await startFakeClaude(() => VALID);
+  let ollama = await startFakeOllama(() => ({ raw: "nope" }), { providers: "ollama,anthropic" });
+  let { result } = await captureLogs(() => generateJSON(request()));
+  await check("Ollama fails -> Claude's answer is used", result.provider === "anthropic" && result.output?.title === "Backend Engineer" && ollama.requests.length === 2 && claude.requests.length === 1, result);
+  await check("  Claude gets the feature's model", claude.requests[0].model === "claude-opus-5-5", claude.requests[0].model);
+  await check(
+    "  notice names both",
+    result.notice === "Tailored with Claude (claude-opus-5-5) instead: Ollama (qwen2.5:7b) gave an answer that couldn't be used.",
+    result.notice
+  );
+  ollama.close();
+  claude.close();
+
+  // Ollama times out, Claude errors -> rules, both named
+  const failing = await startFakeClaude(() => ({ status: 500, error: "api_error" }));
+  ollama = await startFakeOllama(() => ({ delayMs: 3000, answer: VALID }), { providers: "ollama,anthropic", timeoutMs: 1000 });
+  ({ result } = await captureLogs(() => generateJSON(request({ feature: "import" }))));
+  await check("both fail -> output null, every failure listed", result.output === null && result.failures.map((f) => `${f.provider}:${f.reason}`).join() === "ollama:timeout,anthropic:error", result.failures);
+  await check(
+    "  notice names both, and that the rules did it",
+    result.notice === "Ollama (qwen2.5:7b) took longer than 1 second (the local model may be too slow on this computer); Claude (claude-haiku-5-5) returned an error, so this was imported with the rule-based parser.",
+    result.notice
+  );
+  ollama.close();
+  failing.close();
+
+  // Claude first, Ollama second: the order of AI_PROVIDERS decides
+  const first = await startFakeClaude(() => VALID);
+  ollama = await startFakeOllama(() => VALID, { providers: "anthropic,ollama" });
+  ({ result } = await captureLogs(() => generateJSON(request())));
+  await check("AI_PROVIDERS order is followed", result.provider === "anthropic" && ollama.requests.length === 0, result.provider);
+  ollama.close();
+  first.close();
+
+  // Tailoring with Ollama timing out: the rules tailor it, the result says so, nothing half-done
+  const RESUME = {
+    personalInfo: { fullName: "Priya Sharma", headline: "Backend Engineer" },
+    summary: "<p>Backend engineer building APIs in Node.js.</p>",
+    experience: [{ company: "Harbour Health", role: "Backend Engineer", startDate: "2020", endDate: "Present", bullets: ["Built the appointments API in Node.js", "Moved 14 services to Kafka consumers"] }],
+    education: [],
+    skills: ["Node.js"],
+    projects: [],
+    additional: [],
+  };
+  const JD = "Senior Backend Engineer\nRequirements:\n- Node.js and Kafka experience\n- Build payment APIs";
+  ollama = await startFakeOllama(() => ({ delayMs: 3000, answer: {} }), { timeoutMs: 1000 });
+  ({ result } = await captureLogs(() => tailorResume(RESUME, analyzeJobWithRules(JD), { jobDescription: JD, useAI: true, strength: "strong" })));
+  await check("tailoring: Ollama too slow -> tailored by rules", result.tailoredWith === "rules" && result.changes.length > 0, result.tailoredWith);
+  await check("  with the notice", /^Ollama \(qwen2\.5:7b\) took longer than 1 second .*so this was tailored with rules only\.$/.test(result.aiNotice), result.aiNotice);
+  ollama.close();
+});
+
+test("AI_PROVIDERS settings", async (t) => {
+  const check = checker(t);
+  await check("not set, no key -> rules only", configuredProviders({}).length === 0);
+  await check("not set, Claude key -> anthropic (as before providers)", configuredProviders({ ANTHROPIC_API_KEY: "k" }).join() === "anthropic");
+  await check('"off" -> rules only, even with a key', configuredProviders({ AI_PROVIDERS: "off", ANTHROPIC_API_KEY: "k" }).length === 0);
+  await check("empty -> rules only, even with a key", configuredProviders({ AI_PROVIDERS: "", ANTHROPIC_API_KEY: "k" }).length === 0);
+  await check("an ordered list, spaces and case ignored", configuredProviders({ AI_PROVIDERS: " Ollama , anthropic " }).join() === "ollama,anthropic");
+  await check("unknown names left out, and warned about", configuredProviders({ AI_PROVIDERS: "ollama,gpt" }).join() === "ollama" && unknownProviders({ AI_PROVIDERS: "ollama,gpt" }).join() === "gpt" && findEnvWarnings({ AI_PROVIDERS: "ollama,gpt" }).some((w) => w.includes("unknown providers (gpt)")));
+  await check("anthropic without a key -> a warning", findEnvWarnings({ AI_PROVIDERS: "anthropic" }).some((w) => w.includes("ANTHROPIC_API_KEY is empty")));
+
+  clearAIEnv();
+  t.after(clearAIEnv);
+  process.env.AI_PROVIDERS = "off";
+  await check("off -> isAIEnabled false, and no notice (the pages already say AI is off)", isAIEnabled() === false && rulesNotice("tailor") === null);
+});
+
+test("import with Ollama: notices, and never half a resume", async (t) => {
+  const base = await startApi(t, "ai_providers");
+  const check = checker(t);
+  t.after(clearAIEnv);
+  const token = await register(base, "ollama@example.com");
+  const upload = async () => {
+    const form = new FormData();
+    form.append("file", new Blob([readFixture("Priya_Sharma-Resume.pdf")], { type: PDF }), "Priya_Sharma-Resume.pdf");
+    const res = await fetch(`${base}/resumes/import`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+    return { status: res.status, body: await res.json() };
+  };
+  const count = async () => (await (await fetch(`${base}/resumes`, { headers: { Authorization: `Bearer ${token}` } })).json()).length;
+
+  const parsed = {
+    personalInfo: { fullName: "Priya Sharma", headline: "Senior Frontend Engineer", email: "", phone: "", location: "", linkedin: "", github: "" },
+    summary: "Frontend engineer.",
+    experience: [{ company: "Acme", role: "Engineer", subtitle: "", startDate: "2020", endDate: "Present", bullets: ["Built things"] }],
+    education: [],
+    skills: ["React"],
+    projects: [],
+    additional: [],
+  };
+  let fake = await startFakeOllama(() => parsed);
+  let r = (await captureLogs(upload)).result;
+  await check("Ollama parses the import", r.status === 201 && r.body.parsedWith === "ai" && r.body.resume.experience[0].company === "Acme", r.body);
+  await check("  notice: Imported with Ollama (qwen2.5:7b).", r.body.aiNotice === "Imported with Ollama (qwen2.5:7b).", r.body.aiNotice);
+  await check("  extraction runs at a low temperature", fake.requests[0].options.temperature <= 0.2, fake.requests[0].options);
+  fake.close();
+
+  const before = await count();
+  fake = await startFakeOllama(() => ({ doneReason: "length", raw: '{"personalInfo": {"fullName": "Pri' }));
+  r = (await captureLogs(upload)).result;
+  await check("an answer cut off -> 422, too long", r.status === 422 && /too long to import/.test(r.body.message), r.body);
+  await check("  nothing saved", (await count()) === before);
+  fake.close();
+
+  fake = await startFakeOllama(() => ({ raw: "garbage" }));
+  r = (await captureLogs(upload)).result;
+  await check("invalid output twice -> the rule-based parser, with a notice", r.status === 201 && r.body.parsedWith === "rules" && r.body.aiNotice === "Ollama (qwen2.5:7b) gave an answer that couldn't be used, so this was imported with the rule-based parser.", r.body.aiNotice);
+  fake.close();
+});

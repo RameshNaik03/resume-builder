@@ -5,7 +5,7 @@
 //   - the match % never counts a skill the resume doesn't show unless the user confirmed it
 import { test } from "node:test";
 import { checker, register, startApi } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 
 const JD = `Senior Backend Engineer
 Northbeam is hiring a Senior Backend Engineer to join our payments platform team in London.
@@ -239,7 +239,7 @@ test("job tailoring", async (t) => {
   await check("the original is still unchanged", JSON.stringify((await call("GET", `/resumes/${original._id}`, token)).body) === originalSnapshot);
 
   // ---------- With AI (a local stand-in for the Claude API) ----------
-  const fake = await startFakeClaude((request) => {
+  const fake = await startFakeAI((request) => {
     if (request.system.includes("You read job descriptions")) {
       return {
         title: "Senior Backend Engineer",

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checker, DOCX, PDF, readFixture, register, startApi } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 
 const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
 
@@ -69,7 +69,7 @@ test("resume import", async (t) => {
   await check("non-English file name kept", r.body.resume?.title === "Résumé Ñandú", r.body.resume?.title);
 
   // The AI path failing (a fake Claude API that rejects the key) must fall back to the rules
-  const claude = await startFakeClaude(() => ({ status: 401, error: "authentication_error" }));
+  const claude = await startFakeAI(() => ({ status: 401, error: "authentication_error" }));
   const errors = [];
   const originalError = console.error;
   console.error = (...args) => errors.push(args.join(" "));

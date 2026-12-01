@@ -4,7 +4,7 @@ import { test } from "node:test";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checker, DOCX, PDF, readFixture, register, startApi } from "./helpers/api.js";
-import { startFakeClaude } from "./helpers/fakeClaude.js";
+import { startFakeAI } from "./helpers/fakeAI.js";
 
 const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
 
@@ -98,7 +98,7 @@ test("ATS analyze", async (t) => {
 
   // ---------- AI review (fake Claude API) ----------
   let fakeMode = "ok";
-  const claude = await startFakeClaude(() =>
+  const claude = await startFakeAI(() =>
     fakeMode === "error"
       ? { status: 500, error: "api_error" }
       : {

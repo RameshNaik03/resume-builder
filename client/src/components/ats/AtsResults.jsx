@@ -275,6 +275,11 @@ export default function AtsResults({ result, onReset, onGenerate, generating }) 
             <div className="mt-3">
               <Badge>{result.analyzedWith === "rules+ai" ? "Rule checks + AI review" : "Rule-based checks"}</Badge>
             </div>
+            {result.aiNotice && (
+              <p className="mt-2 type-small text-fg-muted" data-testid="ai-notice">
+                {result.aiNotice}
+              </p>
+            )}
             {fromSavedResume && (
               <Button as={Link} to={`/editor/${result.source.resumeId}`} icon={PenLine} className="mt-5 w-full">
                 Edit this resume
