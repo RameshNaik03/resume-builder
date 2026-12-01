@@ -4,13 +4,15 @@
 //                       is set (the behaviour before providers existed), else rules only.
 //   OLLAMA_URL        - where Ollama listens (default http://localhost:11434)
 //   OLLAMA_MODEL      - the local model (default qwen2.5:7b)
-//   OLLAMA_TIMEOUT_MS - how long one request may take, retries included (default 120000)
+//   OLLAMA_TIMEOUT_MS - how long one request may take, retries included (default 600000: a 7B
+//                       model on a laptop CPU writes about 5 tokens a second, so tailoring a
+//                       real resume takes minutes)
 //   OLLAMA_NUM_CTX    - the context window Ollama is asked for, in tokens (default 16384)
 
 export const KNOWN_PROVIDERS = ["ollama", "anthropic"];
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 export const DEFAULT_OLLAMA_MODEL = "qwen2.5:7b";
-export const DEFAULT_OLLAMA_TIMEOUT_MS = 120_000;
+export const DEFAULT_OLLAMA_TIMEOUT_MS = 600_000;
 export const DEFAULT_OLLAMA_NUM_CTX = 16_384;
 
 const positiveInt = (value, fallback) => {

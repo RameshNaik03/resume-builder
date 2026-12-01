@@ -254,7 +254,7 @@ Every feature works without AI, using rule-based versions. With AI, imports are 
    AI_PROVIDERS=ollama
    OLLAMA_URL=http://localhost:11434
    OLLAMA_MODEL=qwen2.5:7b
-   OLLAMA_TIMEOUT_MS=120000
+   OLLAMA_TIMEOUT_MS=600000
    ```
 
 4. Restart the server. It checks Ollama at startup and logs either `Ollama: reachable at http://localhost:11434, model qwen2.5:7b is pulled`, or what's wrong (`run: ollama pull qwen2.5:7b`, or how to start it) and uses the rules until Ollama is ready. It checks again once a minute, so you don't need to restart after starting Ollama.
@@ -262,8 +262,8 @@ Every feature works without AI, using rule-based versions. With AI, imports are 
 How it behaves:
 
 - **Providers in order.** `AI_PROVIDERS` is an ordered list: `ollama`, `anthropic` (the Claude API, with `ANTHROPIC_API_KEY`) or `ollama,anthropic`. On an error, a timeout or output that isn't valid, the next provider is tried, then the rules. Empty or `off` means rules only. If it isn't set, Claude is used when `ANTHROPIC_API_KEY` is set, as before.
-- **Notices.** Each result says what did the work, e.g. "Tailored with Ollama (qwen2.5:7b)." or "Ollama (qwen2.5:7b) took longer than 120 seconds (the local model may be too slow on this computer), so this was tailored with rules only."
-- **Speed.** On a laptop without a GPU, tailoring can take a minute or two. If you see timeout notices, raise `OLLAMA_TIMEOUT_MS` or try a smaller model (`ollama pull qwen2.5:3b`, then `OLLAMA_MODEL=qwen2.5:3b`). `OLLAMA_NUM_CTX` (default 16384 tokens) sets the context window: requests that wouldn't fit are refused rather than silently cut.
+- **Notices.** Each result says what did the work, e.g. "Tailored with Ollama (qwen2.5:7b)." or "Ollama (qwen2.5:7b) took longer than 600 seconds (the local model may be too slow on this computer), so this was tailored with rules only."
+- **Speed.** Without a GPU (check with `ollama ps`: `100% CPU`), a 7B model reads about 20 tokens a second and writes about 5, so importing or tailoring a real resume takes several minutes; the default timeout (`OLLAMA_TIMEOUT_MS`) is 10 minutes. For quicker results try a smaller model (`ollama pull qwen2.5:3b`, then `OLLAMA_MODEL=qwen2.5:3b`). If the AI's answer isn't used (too slow, unreachable, invalid), the page says so and why; "AI is off" only appears when no provider is configured. `OLLAMA_NUM_CTX` (default 16384 tokens) sets the context window: requests that wouldn't fit are refused rather than silently cut.
 - **Same safety checks.** Ollama's output goes through exactly the same checks as Claude's: rewrites that add numbers, skills, companies or titles are dropped (and logged with the reason), and a result is used whole or not at all.
 - **Logs.** Each AI request logs its feature, provider, model, token counts (`prompt_eval_count`, `eval_count`) and time, never the resume's content.
 

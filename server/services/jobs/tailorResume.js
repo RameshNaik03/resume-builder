@@ -203,7 +203,7 @@ export function tailoringOptions(resume, analysis) {
 //   language          - "en" | "de"
 //   fitOnePage        - "Fit to one page" on the copy (default true)
 // Returns { original, resume, changes, rejectedRewrites: [{ id, section, after, problem }],
-//   tailoredWith, aiNotice (which provider and model, or why the rules), strength, language, differences } (differences: see differences.js)
+//   tailoredWith, aiStatus ("used" | "failed" | "off"), aiNotice (which provider and model, or why the rules), strength, language, differences } (differences: see differences.js)
 export default async function tailorResume(
   original,
   analysis,
@@ -341,6 +341,9 @@ export default async function tailorResume(
   const aiResult = useAI ? await tailorWithAI({ resumeText, jobDescription, analysis, headlines: allowedHeadlines, years, jobs, featured, language }) : null;
   const ai = aiResult?.output ?? null;
   const aiNotice = aiResult ? aiResult.notice : isAIEnabled() ? null : rulesNotice("tailor");
+  // "used": the AI's answer was used; "failed": AI is configured but its answer wasn't used (too
+  // slow, unreachable, invalid: aiNotice says which); "off": no AI provider is configured
+  const aiStatus = ai ? "used" : aiNotice ? "failed" : "off";
   const rewritten = new Set();
 
   // Headline: the AI's choice when it's a title the person has held (plus a short focus that
@@ -545,12 +548,13 @@ export default async function tailorResume(
 
   const differences = describeDifferences(changes, start, resume, {
     aiUsed: Boolean(ai),
+    aiStatus,
     strength,
     rejected: rejected.length,
     skillsShown: jobSkillsShown.length,
     jobSkills: analysis.mustHave.length + analysis.niceToHave.length,
   });
-  return { original: start, resume, changes, rejectedRewrites: rejected, tailoredWith: ai ? "rules+ai" : "rules", aiNotice, strength, language, differences };
+  return { original: start, resume, changes, rejectedRewrites: rejected, tailoredWith: ai ? "rules+ai" : "rules", aiStatus, aiNotice, strength, language, differences };
 }
 
 function escapeHtml(text) {

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Trash2 } from "lucide-react";
 import toast from "../utils/toast";
 import { showAiNotice } from "../utils/aiNotice";
+import { tailoringAiStatus } from "../utils/aiStatus";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
@@ -148,6 +149,7 @@ function TailorFlow() {
       });
       timers.forEach(clearTimeout);
       setProgress(TAILOR_STEPS.length);
+      showAiNotice(data.tailoring?.aiNotice); // Which AI tailored it, or why the rules did
       toast.success(data.replaced ? `Replaced "${data.resume.title}" with the new version` : `Tailored copy saved as "${data.resume.title}"`);
       navigate(`/tailor/jobs/${data.jobId}`);
     } catch (error) {
@@ -601,11 +603,19 @@ function reportNotes(job) {
       ),
     });
   }
-  const aiOff = tailoring ? tailoring.tailoredWith !== "rules+ai" : aiEnabled === false;
-  // tailoring.aiNotice: which AI provider and model tailored it, or why the rules did (e.g. the
-  // local model was too slow); not saved for jobs tailored before providers existed
-  if (aiOff) notes.push({ id: "ai-off-note", tone: "warning", title: AI_OFF_NOTE, body: tailoring?.aiNotice && <p data-testid="ai-notice">{tailoring.aiNotice}</p> });
-  if (tailoring && !aiOff) {
+  // "AI is off" only when no provider is configured. When AI is on but its answer wasn't used
+  // (e.g. the local model was too slow), the notice says exactly that, first
+  const aiStatus = tailoringAiStatus(tailoring, aiEnabled);
+  if (aiStatus === "off") notes.push({ id: "ai-off-note", tone: "warning", title: AI_OFF_NOTE });
+  if (aiStatus === "failed") {
+    notes.unshift({
+      id: "ai-failed-note",
+      tone: "warning",
+      title: <span data-testid="ai-notice">{tailoring.aiNotice ?? "The AI's answer couldn't be used, so this was tailored with rules only."}</span>,
+      body: "AI is on, but this version was tailored without it: only reordering and small fixes. Tailor again (with \"Replace the existing version\") to retry.",
+    });
+  }
+  if (aiStatus === "used") {
     const dropped = tailoring.rejectedRewrites ?? [];
     const strength = STRENGTHS.find((option) => option.value === tailoring.strength)?.label ?? "Balanced";
     notes.push({

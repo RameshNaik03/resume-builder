@@ -1,3 +1,5 @@
+import http from "node:http";
+import https from "node:https";
 import { z } from "zod";
 import { AIProviderError } from "./errors.js";
 
@@ -45,16 +47,24 @@ function remember(settings, result) {
   health = { key: keyOf(settings), ok: result.ok, reason: result.reason, message: result.message, checkedAt: Date.now() };
 }
 
+let recheckAfterMs = RECHECK_AFTER_MS;
+
 // Whether Ollama may be used now, without waiting: true when it's healthy or not checked yet.
-// After a failed check it's false, and a new check starts in the background once a minute (so
-// starting Ollama, or pulling the model, works without restarting the server).
+// After a failure it's false for a minute (requests go straight to the next provider or the
+// rules instead of waiting on a server that's down). After that it's true again, so the next
+// request tries Ollama itself (starting Ollama, or pulling the model, works at once, without
+// restarting the server), and a health check runs in the background too.
 export function ollamaUsable(settings) {
   if (!health || health.key !== keyOf(settings)) return true;
   if (health.ok) return true;
-  if (Date.now() - health.checkedAt > RECHECK_AFTER_MS && !checking) {
-    checking = checkOllama(settings).finally(() => (checking = null));
-  }
-  return false;
+  if (Date.now() - health.checkedAt <= recheckAfterMs) return false;
+  checking ??= checkOllama(settings).finally(() => (checking = null));
+  return true;
+}
+
+// For tests: how long a failure keeps Ollama switched off (default a minute)
+export function setOllamaRecheckMs(ms) {
+  recheckAfterMs = ms ?? RECHECK_AFTER_MS;
 }
 
 // Why the last health check failed ("unavailable" | "model_missing"), or null
@@ -64,6 +74,7 @@ export const ollamaProblem = (settings) => (health && health.key === keyOf(setti
 export function resetOllamaHealth() {
   health = null;
   checking = null;
+  recheckAfterMs = RECHECK_AFTER_MS;
 }
 
 // Zod schema -> the JSON schema Ollama's "format" takes
@@ -75,31 +86,51 @@ const jsonSchemaOf = (schema) => {
 // A rough token count (about 3 characters a token, on the safe side)
 const estimateTokens = (text) => Math.ceil(text.length / 3);
 
+// POSTs JSON with node:http, not fetch: with stream: false Ollama sends nothing (not even the
+// headers) until the whole answer is written, which on a CPU takes minutes, and fetch (undici)
+// gives up after 300 s without headers whatever the timeout. Here the only limit is ours.
+// Resolves { status, text }; rejects with { timedOut: true } at the deadline, or a socket error.
+function postJSON(url, body, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const payload = JSON.stringify(body);
+    const request = (target.protocol === "https:" ? https : http).request(
+      target,
+      { method: "POST", headers: { "content-type": "application/json", "content-length": Buffer.byteLength(payload) } },
+      (response) => {
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (text += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, text }));
+        response.on("error", reject);
+      }
+    );
+    const timer = setTimeout(() => request.destroy(Object.assign(new Error("timed out"), { timedOut: true })), timeoutMs);
+    request.on("error", reject);
+    request.on("close", () => clearTimeout(timer));
+    request.end(payload);
+  });
+}
+
 // One /api/chat request. Returns the response body, or throws an AIProviderError.
 async function chat(settings, body, deadline) {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw timeoutError(settings);
   let response;
   try {
-    response = await fetch(`${settings.url}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(remaining),
-    });
+    response = await postJSON(`${settings.url}/api/chat`, body, remaining);
   } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") throw timeoutError(settings);
+    if (error.timedOut) throw timeoutError(settings);
     remember(settings, { ok: false, reason: "unavailable", message: `not reachable at ${settings.url}` });
-    throw new AIProviderError("unavailable", `Ollama isn't reachable at ${settings.url} (${error.cause?.code ?? error.message})`);
+    throw new AIProviderError("unavailable", `Ollama isn't reachable at ${settings.url} (${error.code ?? error.message})`);
   }
   let data;
   try {
-    data = await response.json();
-  } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") throw timeoutError(settings);
+    data = JSON.parse(response.text);
+  } catch {
     throw new AIProviderError("error", `Ollama answered HTTP ${response.status} without JSON`);
   }
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     const message = String(data?.error ?? `HTTP ${response.status}`).slice(0, 200);
     if (response.status === 404 && /not found/i.test(message)) {
       remember(settings, { ok: false, reason: "model_missing", message: `model ${settings.model} isn't pulled` });

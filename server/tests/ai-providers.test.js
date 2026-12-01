@@ -13,11 +13,12 @@ import { checker, PDF, readFixture, register, startApi } from "./helpers/api.js"
 import { startFakeOllama } from "./helpers/fakeOllama.js";
 import { startFakeClaude } from "./helpers/fakeClaude.js";
 import { checkAIProviders, generateJSON, generateText, isAIEnabled, rulesNotice } from "../services/ai/index.js";
-import { configuredProviders, unknownProviders } from "../services/ai/config.js";
-import { resetOllamaHealth } from "../services/ai/ollama.js";
+import { configuredProviders, ollamaSettings, unknownProviders } from "../services/ai/config.js";
+import { resetOllamaHealth, setOllamaRecheckMs } from "../services/ai/ollama.js";
 import { findEnvWarnings } from "../config/checkEnv.js";
 import tailorResume from "../services/jobs/tailorResume.js";
 import { analyzeJobWithRules } from "../services/jobs/analyzeJob.js";
+import describeDifferences from "../services/jobs/differences.js";
 
 const AI_KEYS = ["AI_PROVIDERS", "OLLAMA_URL", "OLLAMA_MODEL", "OLLAMA_TIMEOUT_MS", "OLLAMA_NUM_CTX", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
 const clearAIEnv = () => {
@@ -28,6 +29,25 @@ const clearAIEnv = () => {
 const Schema = z.object({ title: z.string(), skills: z.array(z.string()) });
 const VALID = { title: "Backend Engineer", skills: ["Node.js", "Kafka"] };
 const request = (overrides = {}) => ({ feature: "tailor", system: "You tailor resumes.", user: "<resume>\nPriya Sharma\n</resume>", schema: Schema, maxTokens: 1000, temperature: 0.2, ...overrides });
+
+// A small resume and job for the tailoring checks
+const RESUME = {
+  personalInfo: { fullName: "Priya Sharma", headline: "Backend Engineer" },
+  summary: "<p>Backend engineer building APIs in Node.js.</p>",
+  experience: [{ company: "Harbour Health", role: "Backend Engineer", startDate: "2020", endDate: "Present", bullets: ["Built the appointments API in Node.js", "Moved 14 services to Kafka consumers"] }],
+  education: [],
+  skills: ["Node.js"],
+  projects: [],
+  additional: [],
+};
+const JD = [
+  "Senior Backend Engineer",
+  "Northbeam is hiring a Senior Backend Engineer to build the APIs behind our payments platform. You will design services, run them in production and work closely with product and design.",
+  "Requirements:",
+  "- Strong experience building APIs in Node.js",
+  "- Experience with Kafka or other event streaming",
+  "- Build and run payment APIs used by thousands of customers",
+].join("\n");
 
 // Captures console output during fn (and keeps it off the test output)
 async function captureLogs(fn) {
@@ -196,20 +216,11 @@ test("fallback chain: Ollama -> Claude -> rules", async (t) => {
   first.close();
 
   // Tailoring with Ollama timing out: the rules tailor it, the result says so, nothing half-done
-  const RESUME = {
-    personalInfo: { fullName: "Priya Sharma", headline: "Backend Engineer" },
-    summary: "<p>Backend engineer building APIs in Node.js.</p>",
-    experience: [{ company: "Harbour Health", role: "Backend Engineer", startDate: "2020", endDate: "Present", bullets: ["Built the appointments API in Node.js", "Moved 14 services to Kafka consumers"] }],
-    education: [],
-    skills: ["Node.js"],
-    projects: [],
-    additional: [],
-  };
-  const JD = "Senior Backend Engineer\nRequirements:\n- Node.js and Kafka experience\n- Build payment APIs";
   ollama = await startFakeOllama(() => ({ delayMs: 3000, answer: {} }), { timeoutMs: 1000 });
   ({ result } = await captureLogs(() => tailorResume(RESUME, analyzeJobWithRules(JD), { jobDescription: JD, useAI: true, strength: "strong" })));
   await check("tailoring: Ollama too slow -> tailored by rules", result.tailoredWith === "rules" && result.changes.length > 0, result.tailoredWith);
   await check("  with the notice", /^Ollama \(qwen2\.5:7b\) took longer than 1 second .*so this was tailored with rules only\.$/.test(result.aiNotice), result.aiNotice);
+  await check("  and aiStatus failed (AI is on; its answer wasn't used), not off", result.aiStatus === "failed", result.aiStatus);
   ollama.close();
 });
 
@@ -221,6 +232,7 @@ test("AI_PROVIDERS settings", async (t) => {
   await check("empty -> rules only, even with a key", configuredProviders({ AI_PROVIDERS: "", ANTHROPIC_API_KEY: "k" }).length === 0);
   await check("an ordered list, spaces and case ignored", configuredProviders({ AI_PROVIDERS: " Ollama , anthropic " }).join() === "ollama,anthropic");
   await check("unknown names left out, and warned about", configuredProviders({ AI_PROVIDERS: "ollama,gpt" }).join() === "ollama" && unknownProviders({ AI_PROVIDERS: "ollama,gpt" }).join() === "gpt" && findEnvWarnings({ AI_PROVIDERS: "ollama,gpt" }).some((w) => w.includes("unknown providers (gpt)")));
+  await check("default timeout: 10 minutes (a 7B model on a laptop CPU writes ~5 tokens a second)", ollamaSettings({}).timeoutMs === 600_000, ollamaSettings({}).timeoutMs);
   await check("anthropic without a key -> a warning", findEnvWarnings({ AI_PROVIDERS: "anthropic" }).some((w) => w.includes("ANTHROPIC_API_KEY is empty")));
 
   clearAIEnv();
@@ -269,4 +281,86 @@ test("import with Ollama: notices, and never half a resume", async (t) => {
   r = (await captureLogs(upload)).result;
   await check("invalid output twice -> the rule-based parser, with a notice", r.status === 201 && r.body.parsedWith === "rules" && r.body.aiNotice === "Ollama (qwen2.5:7b) gave an answer that couldn't be used, so this was imported with the rule-based parser.", r.body.aiNotice);
   fake.close();
+});
+
+// The bug: on a CPU-only laptop Ollama took longer than the timeout, the rules tailored the copy,
+// and the match report said "AI is off" although AI_PROVIDERS=ollama and Ollama was healthy.
+// A failed AI run is now reported as failed (with the notice), and "Replace" retries with AI.
+test("tailoring through the API: Ollama too slow is not 'AI is off'", async (t) => {
+  const base = await startApi(t, "ai_tailor_slow");
+  const check = checker(t);
+  t.after(clearAIEnv);
+  const token = await register(base, "slow@example.com");
+  const call = async (method, path, body) => {
+    const res = await fetch(`${base}${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  const resume = (await call("POST", "/resumes", { ...RESUME, title: "Base" })).body;
+  const job = { description: JD, analysis: analyzeJobWithRules(JD) };
+
+  let slow = true;
+  const fake = await startFakeOllama(
+    (request) =>
+      slow
+        ? { delayMs: 3000, answer: {} }
+        : {
+            headline: "Backend Engineer",
+            summary: "Backend engineer building APIs in Node.js.",
+            bullets: [{ id: request.messages[1].content.match(/- id: (\S+)\n  rewrite: yes/)?.[1] ?? "none", after: "Built the appointments API in Node.js", reason: "Leads with Node.js" }],
+          },
+    { timeoutMs: 1000 }
+  );
+  t.after(() => fake.close());
+
+  let r = (await captureLogs(() => call("POST", "/jobs/tailor", { resumeId: resume._id, job, strength: "strong" }))).result;
+  await check("too slow -> still tailored (by rules)", r.status === 201 && r.body.tailoredWith === "rules", r.body);
+  await check("  AI is still on", r.body.aiEnabled === true);
+  await check("  aiStatus failed, with the timeout notice", r.body.tailoring.aiStatus === "failed" && /took longer than 1 second/.test(r.body.tailoring.aiNotice), r.body.tailoring);
+  const saved = (await call("GET", `/jobs/${r.body.jobId}`)).body;
+  await check("  the saved job says the same (the match report reads it)", saved.aiEnabled === true && saved.tailoring.aiStatus === "failed" && /took longer than/.test(saved.tailoring.aiNotice), saved.tailoring);
+
+  slow = false;
+  r = (await captureLogs(() => call("POST", "/jobs/tailor", { resumeId: resume._id, job, strength: "strong", replaceJobId: r.body.jobId }))).result;
+  await check("Replace the existing version -> tailored with AI this time", r.status === 200 && r.body.replaced && r.body.tailoredWith === "rules+ai" && r.body.tailoring.aiStatus === "used" && r.body.tailoring.aiNotice === "Tailored with Ollama (qwen2.5:7b).", r.body.tailoring);
+  const replaced = (await call("GET", `/jobs/${r.body.jobId}`)).body.tailoring;
+  await check("  the saved job has the new run, not the old notes", replaced.tailoredWith === "rules+ai" && replaced.aiStatus === "used", replaced);
+
+  // "How this version differs" doesn't say "AI is off" either
+  const reasons = (aiStatus) => describeDifferences([], RESUME, RESUME, { aiUsed: false, aiStatus }).reasons.join(" ");
+  await check("differences: a failed run says the AI's answer couldn't be used", /couldn't be used/.test(reasons("failed")) && !/AI is off/.test(reasons("failed")), reasons("failed"));
+  await check("  only an off run says AI is off", /AI is off/.test(reasons("off")), reasons("off"));
+});
+
+test("Ollama back after an outage: the next request uses it", async (t) => {
+  const check = checker(t);
+  clearAIEnv();
+  t.after(clearAIEnv);
+
+  // Ollama on a port, then stopped: a request finds it down, and AI switches off for a while
+  const first = await startFakeOllama(() => VALID);
+  const port = new URL(first.url).port;
+  first.close();
+  process.env.AI_PROVIDERS = "ollama";
+  process.env.OLLAMA_URL = `http://localhost:${port}`;
+  let { result } = await captureLogs(() => generateJSON(request()));
+  await check("down -> unavailable, AI off for now", result.failures[0]?.reason === "unavailable" && isAIEnabled() === false, result.failures);
+
+  // Started again on the same port. Once the wait is over (a minute; shortened here), the next
+  // request tries Ollama itself instead of waiting for a background check
+  const again = http
+    .createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(req.url === "/api/tags" ? { models: [{ name: "qwen2.5:7b" }] } : { model: "qwen2.5:7b", message: { role: "assistant", content: JSON.stringify(VALID) }, done: true, done_reason: "stop", prompt_eval_count: 1, eval_count: 1 }));
+      });
+    })
+    .listen(Number(port));
+  await once(again, "listening");
+  t.after(() => again.close());
+  setOllamaRecheckMs(0);
+  await check("after the wait -> AI on again at once", isAIEnabled() === true);
+  ({ result } = await captureLogs(() => generateJSON(request())));
+  await check("  and the request uses Ollama", result.provider === "ollama" && result.output?.title === "Backend Engineer", result);
 });

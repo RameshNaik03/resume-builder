@@ -157,6 +157,7 @@ export const tailorToJob = async (req, res) => {
     language: result.language,
     rejectedRewrites: result.rejectedRewrites.map(({ section, problem }) => ({ section, problem })),
     differences: result.differences,
+    aiStatus: result.aiStatus, // "used" | "failed" (AI on, answer not used) | "off"
     aiNotice: result.aiNotice, // "Tailored with Ollama (qwen2.5:7b)", or why the rules did it
   };
   // The match is measured on the original resume: tailoring rewords and reorders, it never adds

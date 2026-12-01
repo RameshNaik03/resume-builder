@@ -3,7 +3,7 @@ import resumeToText from "../ats/resumeToText.js";
 // "How this version differs": a tailored resume's changes counted by type, how much of its text
 // changed, and, when it's nearly the same as the base resume, why.
 //   changes - the tailoring's changes (services/jobs/tailorResume.js)
-//   context - { aiUsed, strength, rejected, skillsShown, jobSkills }
+//   context - { aiUsed, aiStatus ("used" | "failed" | "off"), strength, rejected, skillsShown, jobSkills }
 // Returns { byType: [{ type, label, count }], changedShare, nearlyIdentical, reasons }
 
 // Less than this share of words changed (reordering doesn't count) = nearly identical
@@ -45,7 +45,7 @@ export function changedShare(before, after) {
   return total ? different / total : 0;
 }
 
-export default function describeDifferences(changes, original, tailored, { aiUsed, strength, rejected = 0, skillsShown = 0, jobSkills = 0 } = {}) {
+export default function describeDifferences(changes, original, tailored, { aiUsed, aiStatus = aiUsed ? "used" : "off", strength, rejected = 0, skillsShown = 0, jobSkills = 0 } = {}) {
   const byType = TYPES.map(([type, label, matches, size = () => 1]) => ({ type, label, count: changes.filter(matches).reduce((sum, c) => sum + size(c), 0) })).filter(
     (entry) => entry.count > 0
   );
@@ -53,7 +53,9 @@ export default function describeDifferences(changes, original, tailored, { aiUse
   const nearlyIdentical = share < NEARLY_IDENTICAL;
   const reasons = [];
   if (nearlyIdentical) {
-    if (!aiUsed) reasons.push("AI is off, so only reordering and small wording fixes were possible.");
+    // AI on but its answer not used (too slow, unreachable, invalid) is not the same as AI off
+    if (aiStatus === "failed") reasons.push("The AI's answer couldn't be used this time (see the note above), so only reordering and small wording fixes were made.");
+    else if (!aiUsed) reasons.push("AI is off, so only reordering and small wording fixes were possible.");
     else if (strength === "light") reasons.push("The strength was Light, so no bullets were reworded.");
     if (rejected > 0) reasons.push(`${rejected} AI ${rejected === 1 ? "rewrite was" : "rewrites were"} dropped by the safety check (they added something your resume doesn't show).`);
     if (jobSkills > 0 && skillsShown / jobSkills < 0.4) reasons.push(`Your resume shows only ${skillsShown} of the job's ${jobSkills} skills, so there's little it can lead with.`);
