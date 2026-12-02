@@ -1,5 +1,5 @@
 import http from "node:http";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { resetOllamaHealth } from "../../services/ai/ollama.js";
 
 // A local stand-in for Ollama (/api/tags and /api/chat), so the Ollama code paths are tested
@@ -16,12 +16,29 @@ import { resetOllamaHealth } from "../../services/ai/ollama.js";
 //     model     - OLLAMA_MODEL (default qwen2.5:7b)
 //     timeoutMs - OLLAMA_TIMEOUT_MS (default: not set, so the app's default)
 //     providers - AI_PROVIDERS (default "ollama")
-// Returns { url, requests, tagsRequests, dropped, close }: requests are the /api/chat bodies
-// received; dropped counts delayed requests the app hung up on before they were answered.
+// Returns { url, requests, tagsRequests, dropped, answeredLate, whenRequests, whenDropped, close }:
+//   requests      - the /api/chat bodies received
+//   dropped       - delayed requests the app hung up on before they were answered
+//   answeredLate  - delayed requests that were answered (the app waited for them)
+//   whenRequests(n), whenDropped(n) - promises for "n requests received" / "n dropped", so tests
+//                   wait for the event rather than for time to pass
 export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", timeoutMs, providers = "ollama" } = {}) {
   const requests = [];
   let tagsRequests = 0;
   let dropped = 0; // Delayed requests the app hung up on before the answer (a timeout or a cancel)
+  let answeredLate = 0; // Delayed requests that did get their answer
+  // Tests wait for these events instead of sleeping: "request" and "dropped"
+  const events = new EventEmitter();
+  const whenCount = (event, read) => (count) =>
+    new Promise((resolve) => {
+      const check = () => {
+        if (read() < count) return;
+        events.off(event, check);
+        resolve();
+      };
+      events.on(event, check);
+      check();
+    });
   const send = (res, status, body) => {
     if (res.destroyed) return;
     res.writeHead(status, { "content-type": "application/json" });
@@ -32,11 +49,14 @@ export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", t
       let answered = false;
       const timer = setTimeout(() => {
         answered = true;
+        answeredLate++;
         answer(res, request, reply.answer ?? {});
       }, reply.delayMs);
       res.on("close", () => {
         clearTimeout(timer);
-        if (!answered) dropped++;
+        if (answered) return;
+        dropped++;
+        events.emit("dropped");
       });
       return;
     }
@@ -64,6 +84,7 @@ export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", t
       if (req.method === "POST" && req.url === "/api/chat") {
         const request = JSON.parse(body || "{}");
         requests.push(request);
+        events.emit("request");
         return answer(res, request, respond(request));
       }
       send(res, 404, { error: "not found" });
@@ -87,6 +108,11 @@ export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", t
     get dropped() {
       return dropped;
     },
+    get answeredLate() {
+      return answeredLate;
+    },
+    whenRequests: whenCount("request", () => requests.length),
+    whenDropped: whenCount("dropped", () => dropped),
     close: () => {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];

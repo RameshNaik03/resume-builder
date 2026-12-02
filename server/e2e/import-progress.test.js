@@ -59,12 +59,12 @@ test("Importing with a slow AI: progress steps, quick import, and the import tim
     assert.match(await textOf('[data-testid="import-elapsed"]'), /^Elapsed \d+:\d\d$/);
     await page.waitForFunction(() => document.querySelector('[data-testid="import-elapsed"]')?.textContent !== "Elapsed 0:00", { timeout: 5000 });
 
-    const started = Date.now();
+    await ollama.whenRequests(1); // The AI is working on it
     await page.click('[data-testid="quick-import"]');
     await waitForOriginal();
-    assert.ok(Date.now() - started < 8000, `quick import finished at once (${Date.now() - started} ms), without waiting for the AI`);
+    await ollama.whenDropped(1); // The AI request was stopped, not left running
+    assert.equal(ollama.answeredLate, 0, "finished without waiting for the AI's answer");
     assert.match(await textOf('[data-testid="import-ai-note"]'), /You chose quick import, so AI was skipped/);
-    assert.equal(ollama.dropped, 1, "the AI request was stopped, not left running");
 
     const resumes = (await api("GET", "/resumes", token)).body;
     assert.equal(resumes.length, 1, "imported once");
@@ -82,10 +82,9 @@ test("Importing with a slow AI: progress steps, quick import, and the import tim
   await t.test("left alone: the import's time limit, then the rule-based parser, and the banner says why", async () => {
     await startUpload("left-sans.pdf");
     await page.waitForSelector('[data-testid="import-progress"][data-step="ai"]', { timeout: 20000 });
-    const started = Date.now();
     await waitForOriginal();
-    const waited = Date.now() - started;
-    assert.ok(waited >= IMPORT_LIMIT_MS - 1500 && waited < IMPORT_LIMIT_MS + 15000, `fell back after about ${IMPORT_LIMIT_MS / 1000} s (${waited} ms), not Ollama's 10 minutes`);
+    await ollama.whenDropped(2); // Given up on at the import's limit (the notice names it)
+    assert.equal(ollama.answeredLate, 0, "not Ollama's 10 minutes: its answer was never waited for");
     assert.match(await textOf('[data-testid="import-ai-note"]'), /took longer than 8 seconds .*rule-based parser\. Please review each section carefully\./);
     assert.equal((await api("GET", "/resumes", token)).body.length, 2);
   });

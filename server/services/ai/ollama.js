@@ -47,8 +47,6 @@ function remember(settings, result) {
   health = { key: keyOf(settings), ok: result.ok, reason: result.reason, message: result.message, checkedAt: Date.now() };
 }
 
-let recheckAfterMs = RECHECK_AFTER_MS;
-
 // Whether Ollama may be used now, without waiting: true when it's healthy or not checked yet.
 // After a failure it's false for a minute (requests go straight to the next provider or the
 // rules instead of waiting on a server that's down). After that it's true again, so the next
@@ -57,14 +55,9 @@ let recheckAfterMs = RECHECK_AFTER_MS;
 export function ollamaUsable(settings) {
   if (!health || health.key !== keyOf(settings)) return true;
   if (health.ok) return true;
-  if (Date.now() - health.checkedAt <= recheckAfterMs) return false;
+  if (Date.now() - health.checkedAt < RECHECK_AFTER_MS) return false;
   checking ??= checkOllama(settings).finally(() => (checking = null));
   return true;
-}
-
-// For tests: how long a failure keeps Ollama switched off (default a minute)
-export function setOllamaRecheckMs(ms) {
-  recheckAfterMs = ms ?? RECHECK_AFTER_MS;
 }
 
 // Why the last health check failed ("unavailable" | "model_missing"), or null
@@ -74,7 +67,6 @@ export const ollamaProblem = (settings) => (health && health.key === keyOf(setti
 export function resetOllamaHealth() {
   health = null;
   checking = null;
-  recheckAfterMs = RECHECK_AFTER_MS;
 }
 
 // Zod schema -> the JSON schema Ollama's "format" takes

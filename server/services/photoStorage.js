@@ -93,6 +93,21 @@ export async function deletePhotosOrQueue(publicIds) {
   return deleted;
 }
 
+// The same, without waiting (e.g. after deleting resumes): any that fail are still queued
+const inBackground = new Set();
+export function deletePhotosInBackground(publicIds) {
+  const deletion = deletePhotosOrQueue(publicIds)
+    .catch((error) => console.error("Deleting photos failed:", error.message))
+    .finally(() => inBackground.delete(deletion));
+  inBackground.add(deletion);
+}
+
+// Resolves once every deletion started in the background has finished (the tests wait on it
+// instead of sleeping and hoping it's done)
+export async function backgroundDeletionsSettled() {
+  while (inBackground.size) await Promise.allSettled(inBackground);
+}
+
 // Tries every queued deletion again (on server start and with `npm run cloudinary:retry`).
 // Returns { deleted, failed, skipped } (skipped: Cloudinary isn't configured, nothing was tried).
 export async function retryPendingDeletions() {

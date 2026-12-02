@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import { v2 as cloudinary } from "cloudinary";
 import { checker, register, startApi } from "./helpers/api.js";
+import { backgroundDeletionsSettled } from "../services/photoStorage.js";
 
 test("profile photos", async (t) => {
   const base = await startApi(t, "photo"); // Starts without Cloudinary keys
@@ -108,7 +109,7 @@ test("profile photos", async (t) => {
   await check("DELETE photo -> cleared and deleted from Cloudinary", r.status === 200 && r.body.photoUrl === "" && calls.some((call) => call[0] === "destroy" && call[1] === `resume-builder/photos/${id}`));
   await check("  removing the original's photo didn't touch the duplicate", (await json("GET", `/resumes/${duplicate._id}`, a)).body.personalInfo.photoUrl.includes(duplicate._id));
   r = await json("DELETE", `/resumes/${duplicate._id}`, a);
-  await new Promise((resolve) => setTimeout(resolve, 100)); // The photo is deleted in the background
+  await backgroundDeletionsSettled(); // The photo is deleted in the background
   await check("deleting a resume deletes its photo too", r.status === 200 && calls.some((call) => call[0] === "destroy" && call[1] === `resume-builder/photos/${duplicate._id}`));
   r = await json("DELETE", `/resumes/${id}/photo`, b);
   await check("other user can't delete the photo -> 404", r.status === 404);

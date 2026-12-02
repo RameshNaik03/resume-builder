@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Resume from "../../models/Resume.js";
 import Job from "../../models/Job.js";
 import CoverLetter from "../../models/CoverLetter.js";
-import { deletePhotosOrQueue } from "../photoStorage.js";
+import { deletePhotosInBackground } from "../photoStorage.js";
 import { deleteOriginals } from "../import/originalFiles.js";
 
 // Applications: a tailored resume + its job + its cover letters. Finding a tailored resume's
@@ -74,7 +74,7 @@ export async function deleteResumes(userId, resumeIds) {
   await deleteOriginals(userId, [...gone]); // The files they were imported from
 
   // Their photos too, in the background (any that fail are queued and retried later)
-  deletePhotosOrQueue(resumes.map((resume) => resume.photoPublicId)).catch((error) => console.error("Deleting photos failed:", error.message));
+  deletePhotosInBackground(resumes.map((resume) => resume.photoPublicId));
   return { resumes: gone.size, lettersMoved, lettersDeleted: orphans.length };
 }
 

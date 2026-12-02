@@ -14,7 +14,7 @@ import { startFakeOllama } from "./helpers/fakeOllama.js";
 import { startFakeClaude } from "./helpers/fakeClaude.js";
 import { checkAIProviders, generateJSON, generateText, isAIEnabled, rulesNotice, timeLimitMs } from "../services/ai/index.js";
 import { configuredProviders, featureTimeoutMs, ollamaSettings, unknownProviders } from "../services/ai/config.js";
-import { resetOllamaHealth, setOllamaRecheckMs } from "../services/ai/ollama.js";
+import { resetOllamaHealth } from "../services/ai/ollama.js";
 import { findEnvWarnings } from "../config/checkEnv.js";
 import tailorResume from "../services/jobs/tailorResume.js";
 import { analyzeJobWithRules } from "../services/jobs/analyzeJob.js";
@@ -162,10 +162,21 @@ test("Ollama provider", async (t) => {
   clearAIEnv();
 
   // ---------- A timeout ----------
+  // Fake timers: the clock only moves when the test moves it, so this never depends on how fast
+  // the machine is. (The stand-in's 3 s answer is on the same fake clock.)
   fake = await startFakeOllama(() => ({ delayMs: 3000, answer: VALID }), { timeoutMs: 1000 });
-  const started = Date.now();
-  ({ result } = await captureLogs(() => generateJSON(request())));
-  await check("too slow -> timeout after OLLAMA_TIMEOUT_MS, rules", result.output === null && result.failures[0]?.reason === "timeout" && Date.now() - started < 2500, { result, ms: Date.now() - started });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let settled = false;
+  const slow = captureLogs(() => generateJSON(request())).then((value) => ((settled = true), value));
+  await fake.whenRequests(1); // Ollama is working on it
+  t.mock.timers.tick(999);
+  await new Promise((resolve) => setImmediate(resolve));
+  await check("too slow -> still waiting just before OLLAMA_TIMEOUT_MS", settled === false);
+  t.mock.timers.tick(1);
+  ({ result } = await slow);
+  await fake.whenDropped(1); // The request was hung up on, not left running
+  t.mock.timers.reset();
+  await check("  timed out at OLLAMA_TIMEOUT_MS, without the answer -> rules", result.output === null && result.failures[0]?.reason === "timeout" && fake.answeredLate === 0, { result, answeredLate: fake.answeredLate });
   await check(
     "  a clear notice that the local model is too slow",
     result.notice === "Ollama (qwen2.5:7b) took longer than 1 second (the local model may be too slow on this computer), so this was tailored with rules only.",
@@ -385,28 +396,26 @@ test("import: its own short timeout, progress steps, and quick import", async (t
     "  the import gets AI_IMPORT_TIMEOUT_MS; tailoring and cover letters keep OLLAMA_TIMEOUT_MS",
     timeLimitMs("import", "ollama") === 500 && timeLimitMs("tailor", "ollama") === 600_000 && timeLimitMs("cover-letter", "ollama") === 600_000
   );
-  const started = Date.now();
   let r = (await captureLogs(upload)).result;
-  const took = Date.now() - started;
-  await check("Ollama slower than the import limit -> the rule-based parser, without waiting for Ollama", r.status === 201 && r.body.parsedWith === "rules" && took < 4000, { status: r.status, parsedWith: r.body.parsedWith, took });
+  await fake.whenDropped(1); // Ollama's request was hung up on, not left running
+  // Ollama's answer (due after 5 s) was never waited for: the import finished without it
+  await check("Ollama slower than the import limit -> the rule-based parser, without waiting for Ollama", r.status === 201 && r.body.parsedWith === "rules" && fake.answeredLate === 0, { status: r.status, parsedWith: r.body.parsedWith, answeredLate: fake.answeredLate });
   await check("  aiStatus failed (AI is on; it ran out of time)", r.body.aiStatus === "failed", r.body.aiStatus);
   await check(
     "  the notice gives the import's limit",
     r.body.aiNotice === "Ollama (qwen2.5:7b) took longer than 1 second (the local model may be too slow on this computer), so this was imported with the rule-based parser.",
     r.body.aiNotice
   );
-  await check("  Ollama's request was dropped, not left running", fake.dropped === 1, fake.dropped);
   fake.close();
 
   fake = await startFakeOllama(() => ({ delayMs: 1000, answer: VALID }), { timeoutMs: 600_000 });
   const { result } = await captureLogs(() => generateJSON(request()));
-  await check("  tailoring with the same settings still waits longer than the import limit", result.provider === "ollama" && result.output?.title === "Backend Engineer", result.failures);
+  await check("  tailoring with the same settings still waits longer than the import limit", result.provider === "ollama" && result.output?.title === "Backend Engineer" && fake.answeredLate === 1, result.failures);
   fake.close();
   delete process.env.AI_IMPORT_TIMEOUT_MS;
 
   // ---------- Progress steps, then "Use quick import instead" ----------
   fake = await startFakeOllama(() => ({ delayMs: 30_000, answer: imported }));
-  const streamStarted = Date.now();
   const res = await fetch(`${base}/resumes/import`, { method: "POST", headers: { ...auth(), Accept: "application/x-ndjson" }, body: form() });
   await check("streamed: 200, application/x-ndjson", res.status === 200 && res.headers.get("content-type").startsWith("application/x-ndjson"), res.headers.get("content-type"));
   const events = [];
@@ -415,6 +424,7 @@ test("import: its own short timeout, progress steps, and quick import", async (t
     for await (const event of streamedEvents(res)) {
       events.push(event);
       if (event.step === "ai") {
+        await fake.whenRequests(1); // Ollama is working on it
         quickStatuses.push(await quick(event.importId, other)); // Someone else's import
         quickStatuses.push(await quick(event.importId));
       }
@@ -427,10 +437,10 @@ test("import: its own short timeout, progress steps, and quick import", async (t
   await check("  the ai step carries the id to skip it", typeof events.find((event) => event.step === "ai")?.importId === "string");
   await check("quick import: someone else's import -> 404; your own -> 200", quickStatuses.join() === "404,200", quickStatuses);
   await check("  done: 201 with the resume, read by the rule-based parser", done.type === "done" && done.status === 201 && done.body.parsedWith === "rules" && done.body.resume?._id, done);
-  await check("  at once, not after Ollama's 30 seconds", Date.now() - streamStarted < 10_000, Date.now() - streamStarted);
+  await fake.whenDropped(1); // Ollama's request was hung up on (it stops working on it)
+  await check("  at once, without Ollama's answer (due after 30 seconds)", fake.answeredLate === 0, fake.answeredLate);
   await check("  aiStatus skipped", done.body.aiStatus === "skipped", done.body.aiStatus);
   await check("  the notice says AI was skipped", done.body.aiNotice === "Ollama (qwen2.5:7b) was skipped at your request, so this was imported with the rule-based parser.", done.body.aiNotice);
-  await check("  Ollama's request was dropped (it stops working on it)", fake.dropped === 1, fake.dropped);
   await check("  too late to skip once it's finished -> 404", (await quick(events.find((event) => event.step === "ai").importId)) === 404);
 
   // ---------- The page closed during the AI step: stopped, nothing saved ----------
@@ -439,28 +449,23 @@ test("import: its own short timeout, progress steps, and quick import", async (t
   const left = await fetch(`${base}/resumes/import`, { method: "POST", headers: { ...auth(), Accept: "application/x-ndjson" }, body: form(), signal: leave.signal });
   let importId;
   const asked = fake.requests.length;
-  const waitFor = async (condition) => {
-    for (let i = 0; i < 100 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 50));
-    return condition();
-  };
-  let droppedOnLeave;
   await captureLogs(async () => {
     try {
       for await (const event of streamedEvents(left)) {
         if (event.step === "ai") {
           importId = event.importId;
-          await waitFor(() => fake.requests.length > asked); // Ollama is working on it
+          await fake.whenRequests(asked + 1); // Ollama is working on it
           leave.abort();
         }
       }
     } catch {
       // The abort ends the stream
     }
-    droppedOnLeave = await waitFor(() => fake.dropped === 2);
+    await fake.whenDropped(2); // The server hung up on Ollama when the page went away
     // Finished once its id is gone (404). (Asking to skip now changes nothing: it's stopped.)
     while ((await quick(importId)) !== 404);
   });
-  await check("page closed during the AI step -> Ollama's request dropped", droppedOnLeave, fake.dropped);
+  await check("page closed during the AI step -> Ollama's request dropped, never answered", fake.dropped === 2 && fake.answeredLate === 0, fake.dropped);
   await check("  and nothing saved", (await count()) === before);
   fake.close();
 
@@ -478,6 +483,10 @@ test("Ollama back after an outage: the next request uses it", async (t) => {
   clearAIEnv();
   t.after(clearAIEnv);
 
+  // A fake clock (Date only: the requests below still use real sockets and timers), so "a minute
+  // later" is exactly that, however fast the machine is
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+
   // Ollama on a port, then stopped: a request finds it down, and AI switches off for a while
   const first = await startFakeOllama(() => VALID);
   const port = new URL(first.url).port;
@@ -487,8 +496,8 @@ test("Ollama back after an outage: the next request uses it", async (t) => {
   let { result } = await captureLogs(() => generateJSON(request()));
   await check("down -> unavailable, AI off for now", result.failures[0]?.reason === "unavailable" && isAIEnabled() === false, result.failures);
 
-  // Started again on the same port. Once the wait is over (a minute; shortened here), the next
-  // request tries Ollama itself instead of waiting for a background check
+  // Started again on the same port. Once the wait is over (a minute), the next request tries
+  // Ollama itself instead of waiting for a background check
   const again = http
     .createServer((req, res) => {
       let body = "";
@@ -501,7 +510,9 @@ test("Ollama back after an outage: the next request uses it", async (t) => {
     .listen(Number(port));
   await once(again, "listening");
   t.after(() => again.close());
-  setOllamaRecheckMs(0);
+  t.mock.timers.tick(59_999);
+  await check("  still off just before a minute has passed", isAIEnabled() === false);
+  t.mock.timers.tick(1);
   await check("after the wait -> AI on again at once", isAIEnabled() === true);
   ({ result } = await captureLogs(() => generateJSON(request())));
   await check("  and the request uses Ollama", result.provider === "ollama" && result.output?.title === "Backend Engineer", result);

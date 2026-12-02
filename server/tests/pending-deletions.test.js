@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import { v2 as cloudinary } from "cloudinary";
 import PendingDeletion from "../models/PendingDeletion.js";
-import { retryPendingDeletions } from "../services/photoStorage.js";
+import { backgroundDeletionsSettled, retryPendingDeletions } from "../services/photoStorage.js";
 import { checker, register, startApi } from "./helpers/api.js";
 import { JPG, caller, captureEmails, fakeCloudinary, useFakeCloudinaryKeys } from "./helpers/account.js";
 
@@ -38,7 +38,7 @@ test("failed Cloudinary deletions are queued and retried", async (t) => {
   let r = await call("DELETE", `/resumes/${resumes[0]}/photo`, token);
   await check("removing a resume photo while Cloudinary fails -> still removed", r.status === 200 && r.body.photoUrl === "");
   r = await call("DELETE", `/resumes/${resumes[1]}`, token);
-  await new Promise((resolve) => setTimeout(resolve, 200)); // The photo is deleted in the background
+  await backgroundDeletionsSettled(); // The photo is deleted in the background
   r = await call("DELETE", "/account", token, { currentPassword: "secret123", confirm: "DELETE" });
   await check("deleting the account while Cloudinary fails -> still deleted", r.status === 200, r.body);
   const expected = [...resumes.map((resumeId) => `resume-builder/photos/${resumeId}`), `resume-builder/avatars/${id}`].sort();
