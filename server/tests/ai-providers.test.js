@@ -12,15 +12,15 @@ import { z } from "zod";
 import { checker, PDF, readFixture, register, startApi } from "./helpers/api.js";
 import { startFakeOllama } from "./helpers/fakeOllama.js";
 import { startFakeClaude } from "./helpers/fakeClaude.js";
-import { checkAIProviders, generateJSON, generateText, isAIEnabled, rulesNotice } from "../services/ai/index.js";
-import { configuredProviders, ollamaSettings, unknownProviders } from "../services/ai/config.js";
+import { checkAIProviders, generateJSON, generateText, isAIEnabled, rulesNotice, timeLimitMs } from "../services/ai/index.js";
+import { configuredProviders, featureTimeoutMs, ollamaSettings, unknownProviders } from "../services/ai/config.js";
 import { resetOllamaHealth, setOllamaRecheckMs } from "../services/ai/ollama.js";
 import { findEnvWarnings } from "../config/checkEnv.js";
 import tailorResume from "../services/jobs/tailorResume.js";
 import { analyzeJobWithRules } from "../services/jobs/analyzeJob.js";
 import describeDifferences from "../services/jobs/differences.js";
 
-const AI_KEYS = ["AI_PROVIDERS", "OLLAMA_URL", "OLLAMA_MODEL", "OLLAMA_TIMEOUT_MS", "OLLAMA_NUM_CTX", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
+const AI_KEYS = ["AI_PROVIDERS", "OLLAMA_URL", "OLLAMA_MODEL", "OLLAMA_TIMEOUT_MS", "OLLAMA_NUM_CTX", "AI_IMPORT_TIMEOUT_MS", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
 const clearAIEnv = () => {
   for (const key of AI_KEYS) delete process.env[key];
   resetOllamaHealth();
@@ -329,6 +329,148 @@ test("tailoring through the API: Ollama too slow is not 'AI is off'", async (t) 
   const reasons = (aiStatus) => describeDifferences([], RESUME, RESUME, { aiUsed: false, aiStatus }).reasons.join(" ");
   await check("differences: a failed run says the AI's answer couldn't be used", /couldn't be used/.test(reasons("failed")) && !/AI is off/.test(reasons("failed")), reasons("failed"));
   await check("  only an off run says AI is off", /AI is off/.test(reasons("off")), reasons("off"));
+});
+
+// The lines of a streamed (application/x-ndjson) response, as objects, as they arrive
+async function* streamedEvents(res) {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for await (const chunk of res.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let end;
+    while ((end = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, end);
+      buffer = buffer.slice(end + 1);
+      if (line.trim()) yield JSON.parse(line);
+    }
+  }
+}
+
+// On a CPU-only laptop an AI import took minutes while the upload just spun. Imports now have
+// their own short limit (AI_IMPORT_TIMEOUT_MS), stream their progress, and the AI step can be
+// skipped ("Use quick import instead").
+test("import: its own short timeout, progress steps, and quick import", async (t) => {
+  const base = await startApi(t, "ai_import_quick");
+  const check = checker(t);
+  t.after(clearAIEnv);
+  const token = await register(base, "quick@example.com");
+  const other = await register(base, "someone-else@example.com");
+  const auth = (who = token) => ({ Authorization: `Bearer ${who}` });
+  const form = (fixture = "Priya_Sharma-Resume.pdf", type = PDF) => {
+    const data = new FormData();
+    data.append("file", new Blob([readFixture(fixture)], { type }), fixture);
+    return data;
+  };
+  const upload = async () => {
+    const res = await fetch(`${base}/resumes/import`, { method: "POST", headers: auth(), body: form() });
+    return { status: res.status, body: await res.json() };
+  };
+  const quick = (importId, who = token) => fetch(`${base}/resumes/import/${importId}/quick`, { method: "POST", headers: auth(who) }).then((res) => res.status);
+  const count = async () => (await (await fetch(`${base}/resumes`, { headers: auth() })).json()).length;
+  const imported = {
+    personalInfo: { fullName: "Priya Sharma", headline: "", email: "", phone: "", location: "", linkedin: "", github: "" },
+    summary: "",
+    experience: [],
+    education: [],
+    skills: [],
+    projects: [],
+    additional: [],
+  };
+
+  // ---------- The import's own timeout ----------
+  await check("import limit: 60 seconds by default", featureTimeoutMs("import", {}) === 60_000, featureTimeoutMs("import", {}));
+  let fake = await startFakeOllama(() => ({ delayMs: 5000, answer: imported }), { timeoutMs: 600_000 });
+  process.env.AI_IMPORT_TIMEOUT_MS = "500";
+  await check(
+    "  the import gets AI_IMPORT_TIMEOUT_MS; tailoring and cover letters keep OLLAMA_TIMEOUT_MS",
+    timeLimitMs("import", "ollama") === 500 && timeLimitMs("tailor", "ollama") === 600_000 && timeLimitMs("cover-letter", "ollama") === 600_000
+  );
+  const started = Date.now();
+  let r = (await captureLogs(upload)).result;
+  const took = Date.now() - started;
+  await check("Ollama slower than the import limit -> the rule-based parser, without waiting for Ollama", r.status === 201 && r.body.parsedWith === "rules" && took < 4000, { status: r.status, parsedWith: r.body.parsedWith, took });
+  await check("  aiStatus failed (AI is on; it ran out of time)", r.body.aiStatus === "failed", r.body.aiStatus);
+  await check(
+    "  the notice gives the import's limit",
+    r.body.aiNotice === "Ollama (qwen2.5:7b) took longer than 1 second (the local model may be too slow on this computer), so this was imported with the rule-based parser.",
+    r.body.aiNotice
+  );
+  await check("  Ollama's request was dropped, not left running", fake.dropped === 1, fake.dropped);
+  fake.close();
+
+  fake = await startFakeOllama(() => ({ delayMs: 1000, answer: VALID }), { timeoutMs: 600_000 });
+  const { result } = await captureLogs(() => generateJSON(request()));
+  await check("  tailoring with the same settings still waits longer than the import limit", result.provider === "ollama" && result.output?.title === "Backend Engineer", result.failures);
+  fake.close();
+  delete process.env.AI_IMPORT_TIMEOUT_MS;
+
+  // ---------- Progress steps, then "Use quick import instead" ----------
+  fake = await startFakeOllama(() => ({ delayMs: 30_000, answer: imported }));
+  const streamStarted = Date.now();
+  const res = await fetch(`${base}/resumes/import`, { method: "POST", headers: { ...auth(), Accept: "application/x-ndjson" }, body: form() });
+  await check("streamed: 200, application/x-ndjson", res.status === 200 && res.headers.get("content-type").startsWith("application/x-ndjson"), res.headers.get("content-type"));
+  const events = [];
+  const quickStatuses = [];
+  await captureLogs(async () => {
+    for await (const event of streamedEvents(res)) {
+      events.push(event);
+      if (event.step === "ai") {
+        quickStatuses.push(await quick(event.importId, other)); // Someone else's import
+        quickStatuses.push(await quick(event.importId));
+      }
+    }
+  });
+  const steps = events.filter((event) => event.type === "step").map((event) => event.step);
+  const done = events.at(-1);
+  await check("steps in order: extracting, ai, rules, saving", steps.join() === "extracting,ai,rules,saving", steps);
+  await check("  the first step says an AI will read the sections", events[0].step === "extracting" && events[0].ai === true, events[0]);
+  await check("  the ai step carries the id to skip it", typeof events.find((event) => event.step === "ai")?.importId === "string");
+  await check("quick import: someone else's import -> 404; your own -> 200", quickStatuses.join() === "404,200", quickStatuses);
+  await check("  done: 201 with the resume, read by the rule-based parser", done.type === "done" && done.status === 201 && done.body.parsedWith === "rules" && done.body.resume?._id, done);
+  await check("  at once, not after Ollama's 30 seconds", Date.now() - streamStarted < 10_000, Date.now() - streamStarted);
+  await check("  aiStatus skipped", done.body.aiStatus === "skipped", done.body.aiStatus);
+  await check("  the notice says AI was skipped", done.body.aiNotice === "Ollama (qwen2.5:7b) was skipped at your request, so this was imported with the rule-based parser.", done.body.aiNotice);
+  await check("  Ollama's request was dropped (it stops working on it)", fake.dropped === 1, fake.dropped);
+  await check("  too late to skip once it's finished -> 404", (await quick(events.find((event) => event.step === "ai").importId)) === 404);
+
+  // ---------- The page closed during the AI step: stopped, nothing saved ----------
+  const before = await count();
+  const leave = new AbortController();
+  const left = await fetch(`${base}/resumes/import`, { method: "POST", headers: { ...auth(), Accept: "application/x-ndjson" }, body: form(), signal: leave.signal });
+  let importId;
+  const asked = fake.requests.length;
+  const waitFor = async (condition) => {
+    for (let i = 0; i < 100 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return condition();
+  };
+  let droppedOnLeave;
+  await captureLogs(async () => {
+    try {
+      for await (const event of streamedEvents(left)) {
+        if (event.step === "ai") {
+          importId = event.importId;
+          await waitFor(() => fake.requests.length > asked); // Ollama is working on it
+          leave.abort();
+        }
+      }
+    } catch {
+      // The abort ends the stream
+    }
+    droppedOnLeave = await waitFor(() => fake.dropped === 2);
+    // Finished once its id is gone (404). (Asking to skip now changes nothing: it's stopped.)
+    while ((await quick(importId)) !== 404);
+  });
+  await check("page closed during the AI step -> Ollama's request dropped", droppedOnLeave, fake.dropped);
+  await check("  and nothing saved", (await count()) === before);
+  fake.close();
+
+  // ---------- Errors arrive in the stream too ----------
+  const badEvents = [];
+  await captureLogs(async () => {
+    const bad = await fetch(`${base}/resumes/import`, { method: "POST", headers: { ...auth(), Accept: "application/x-ndjson" }, body: form("fake.pdf") }); // A text file named .pdf
+    for await (const event of streamedEvents(bad)) badEvents.push(event);
+  });
+  await check("a file that can't be read -> an error event with its status and message", badEvents.at(-1)?.type === "error" && badEvents.at(-1).status === 415 && badEvents.at(-1).message, badEvents.at(-1));
 });
 
 test("Ollama back after an outage: the next request uses it", async (t) => {

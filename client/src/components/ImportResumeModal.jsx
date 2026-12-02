@@ -6,8 +6,10 @@ import api from "../api/axios";
 import getErrorMessage from "../utils/getErrorMessage";
 import { toUploadFile, validateFile } from "../utils/resumeFile";
 import { describeOriginal } from "../utils/originalFile";
-import { ChevronRight, FileCheck2, Loader2, PenLine } from "lucide-react";
+import { formatElapsed, IMPORT_STREAM, importAiNote, importErrorMessage, importResult, importSteps, parseImportStream } from "../utils/importProgress";
+import { ChevronRight, FileCheck2, PenLine } from "lucide-react";
 import Dialog from "./ui/Dialog";
+import StepProgress from "./ui/StepProgress";
 import Button from "./ui/Button";
 import BackLink from "./ui/BackLink";
 import { Alert } from "./ui/Display";
@@ -58,8 +60,28 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
   const [fileName, setFileName] = useState("");
   const [fileError, setFileError] = useState(""); // Problem found before uploading
   const [serverError, setServerError] = useState(""); // Problem reported by the server
+  // Where the server is (it streams its steps): "extracting" | "ai" | "rules" | "saving" | null
+  const [step, setStep] = useState(null);
+  const [usesAI, setUsesAI] = useState(null); // Whether an AI reads the sections (the server says)
+  const [importId, setImportId] = useState(null); // To skip the AI step
+  const [quick, setQuick] = useState(false); // "Use quick import instead" was clicked
+  const [importAi, setImportAi] = useState({ status: null, notice: null }); // How the sections were read
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const uploadRequest = useRef(null);
 
   const isBusy = status === "uploading" || status === "reading";
+  const progressSteps = importSteps({ uploading: status === "uploading", step, usesAI, quick });
+
+  // The elapsed time, once a second while importing
+  useEffect(() => {
+    if (!isBusy) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isBusy]);
+
+  // Leaving the page mid-import stops it on the server too (nothing is saved)
+  useEffect(() => () => uploadRequest.current?.abort(), []);
 
   // Dropping a file outside the drop area would make the browser open it - stop that
   useEffect(() => {
@@ -83,30 +105,67 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
     setServerError("");
     setFileName(file.name);
     setProgress(0);
+    setStep(null);
+    setUsesAI(null);
+    setImportId(null);
+    setQuick(false);
+    setStartedAt(Date.now());
+    setNow(Date.now());
     setStatus("uploading");
 
     const formData = new FormData();
     formData.append("file", toUploadFile(file));
+    const request = new AbortController();
+    uploadRequest.current = request;
 
     try {
-      const { data } = await api.post("/resumes/import", formData, {
+      // The server streams its steps (one JSON line each), then the result
+      const { data: text } = await api.post("/resumes/import", formData, {
+        headers: { Accept: IMPORT_STREAM },
+        responseType: "text",
+        signal: request.signal,
         onUploadProgress: (event) => {
           if (!event.total) return;
           const percent = Math.round((event.loaded / event.total) * 100);
           setProgress(percent);
           if (percent === 100) setStatus("reading"); // Uploaded; the server is now reading it
         },
+        onDownloadProgress: (event) => {
+          setStatus("reading");
+          for (const line of parseImportStream(event.event?.target?.responseText)) {
+            if (line.type !== "step") continue;
+            setStep(line.step);
+            if (line.step === "extracting") setUsesAI(Boolean(line.ai));
+            if (line.importId) setImportId(line.importId);
+          }
+        },
       });
+      const data = importResult(text);
 
       // Next: the user sees their original (the resume was saved without a template)
       setImportedResume(data.resume);
       setImportWarnings(data.warnings ?? []);
+      setImportAi({ status: data.aiStatus ?? null, notice: data.aiNotice ?? null });
       showAiNotice(data.aiNotice); // Which AI read it, or why the rule-based parser did
       onImported?.(data.resume);
       setStatus("original");
     } catch (error) {
-      setServerError(getErrorMessage(error));
+      if (request.signal.aborted) return; // The dialog was closed
+      setServerError(importErrorMessage(error, getErrorMessage));
       setStatus("failed");
+    } finally {
+      if (uploadRequest.current === request) uploadRequest.current = null;
+    }
+  };
+
+  // "Use quick import instead": the server stops the AI step and the rule-based parser finishes
+  // the import (its result arrives on the upload request as usual)
+  const switchToQuickImport = async () => {
+    setQuick(true);
+    try {
+      await api.post(`/resumes/import/${importId}/quick`);
+    } catch {
+      // It finished just before: its result is on its way
     }
   };
 
@@ -129,7 +188,7 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
     try {
       await save();
       toast.success("Resume imported");
-      navigate(`/editor/${importedResume._id}`, { state: { imported: true, importWarnings } });
+      navigate(`/editor/${importedResume._id}`, { state: { imported: true, importWarnings, importAiStatus: importAi.status, importAiNotice: importAi.notice } });
     } catch (error) {
       toast.error(`Couldn't save the template: ${getErrorMessage(error)}`);
       setSaving(false);
@@ -177,6 +236,11 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
               testId="edit-with-template"
             />
             <p className="type-small text-fg-muted">Either way, your original stays available from the dashboard and the editor.</p>
+            {importAiNote(importAi.status, importAi.notice) && (
+              <p className="type-small font-medium text-warning" data-testid="import-ai-note">
+                {importAiNote(importAi.status, importAi.notice)}
+              </p>
+            )}
           </div>
         </div>
       </Dialog>
@@ -220,16 +284,26 @@ export default function ImportResumeModal({ onClose, onImported, onStartFromScra
       onClose={() => !isBusy && onClose()}
       headerAction={isBusy ? <span /> : undefined}
     >
-      {/* ---------- Uploading / reading ---------- */}
+      {/* ---------- Uploading / reading: each step, the time so far, and quick import ---------- */}
       {isBusy && (
-        <div className="rounded-xl border border-line bg-surface-2 px-6 py-10 text-center" role="status" aria-live="polite">
-          <Loader2 className="mx-auto size-8 animate-spin text-accent" aria-hidden="true" />
-          <p className="mt-4 type-label text-fg">{status === "uploading" ? `Uploading… ${progress}%` : "Reading your resume..."}</p>
-          <p className="mt-1 truncate type-small text-fg-muted">{fileName}</p>
-          {status === "reading" && <p className="mt-3 type-small text-fg-subtle">This usually takes a few seconds.</p>}
-          {status === "uploading" && (
-            <div className="mx-auto mt-4 h-1.5 max-w-xs overflow-hidden rounded-full bg-line">
-              <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress}%` }} />
+        <div data-testid="import-progress" data-step={step ?? (status === "uploading" ? "upload" : "extracting")}>
+          <StepProgress
+            title="Importing your resume"
+            detail={fileName}
+            headingLevel="h3"
+            steps={progressSteps.map((item) => (item.id === "upload" && item.state === "active" ? `${item.label} (${progress}%)` : item.label))}
+            current={progressSteps.findIndex((item) => item.state === "active")}
+          />
+          {/* Outside the live region above, so screen readers don't read the time every second */}
+          <p className="mt-4 text-center type-small text-fg-subtle tabular-nums" data-testid="import-elapsed">
+            Elapsed {formatElapsed(now - startedAt)}
+          </p>
+          {step === "ai" && importId && (
+            <div className="mt-4 space-y-2 text-center">
+              <p className="type-small text-fg-muted">Reading with AI can take a minute or more on some computers. Quick import finds the sections without AI, so check them afterwards.</p>
+              <Button size="sm" onClick={switchToQuickImport} disabled={quick} loading={quick} data-testid="quick-import">
+                {quick ? "Switching to quick import…" : "Use quick import instead"}
+              </Button>
             </div>
           )}
         </div>

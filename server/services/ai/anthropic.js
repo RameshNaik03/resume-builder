@@ -7,7 +7,7 @@ import { AIProviderError } from "./errors.js";
 // come from the feature (features.js). Structured outputs make Claude's reply follow the schema,
 // and messages.parse() validates it. Temperature isn't sent: these models choose their own.
 
-const TIMEOUT_MS = 90 * 1000;
+export const CLAUDE_TIMEOUT_MS = 90 * 1000; // Unless the feature sets its own (features.js)
 
 // One client per key and base URL (the tests point it at a local stand-in)
 let client = null;
@@ -15,13 +15,14 @@ let clientKey = null;
 const getClient = () => {
   const key = `${process.env.ANTHROPIC_API_KEY}|${process.env.ANTHROPIC_BASE_URL ?? ""}`;
   if (!client || clientKey !== key) {
-    client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: TIMEOUT_MS, maxRetries: 1 });
+    client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 });
     clientKey = key;
   }
   return client;
 };
 
 const toProviderError = (error) => {
+  if (error instanceof Anthropic.APIUserAbortError) return new AIProviderError("cancelled", "the request was cancelled");
   if (error instanceof Anthropic.AuthenticationError) return new AIProviderError("auth", "invalid ANTHROPIC_API_KEY");
   if (error instanceof Anthropic.RateLimitError) return new AIProviderError("rate_limit", "rate limited by the Claude API");
   if (error instanceof Anthropic.APIConnectionTimeoutError) return new AIProviderError("timeout", "request timed out");
@@ -30,9 +31,10 @@ const toProviderError = (error) => {
   return new AIProviderError("invalid_output", error.message);
 };
 
-// { system, user, schema (zod, or null for text), maxTokens, claude: { model, effort, fallbacks } }
+// { system, user, schema (zod, or null for text), maxTokens, claude: { model, effort, fallbacks },
+//   timeoutMs (the limit for this request), signal (to cancel) }
 // Returns { output, usage: { inputTokens, outputTokens }, model }
-export async function anthropicGenerate({ system, user, schema, maxTokens, claude }) {
+export async function anthropicGenerate({ system, user, schema, maxTokens, claude, timeoutMs, signal }) {
   const request = {
     model: claude.model,
     max_tokens: maxTokens,
@@ -46,7 +48,7 @@ export async function anthropicGenerate({ system, user, schema, maxTokens, claud
     const call = schema ? api.parse.bind(api) : api.create.bind(api);
     response = await call(
       claude.fallbacks ? { ...request, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : request,
-      claude.timeoutMs ? { timeout: claude.timeoutMs } : undefined
+      { timeout: timeoutMs ?? claude.timeoutMs ?? CLAUDE_TIMEOUT_MS, ...(signal && { signal }) }
     );
   } catch (error) {
     throw toProviderError(error);

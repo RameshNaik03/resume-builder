@@ -9,6 +9,7 @@ import printPageStyle, { printWhenFontsReady, reportPrintError } from "../utils/
 import useResume from "../hooks/useResume";
 import usePageTitle from "../hooks/usePageTitle";
 import { placeholdersIn } from "../utils/placeholders";
+import { importAiNote } from "../utils/importProgress";
 import Loader from "../components/Loader";
 import ResumePreview from "../components/ResumePreview";
 import CollapsibleSection from "../components/editor/CollapsibleSection";
@@ -54,6 +55,8 @@ export default function Editor() {
   const [showImportBanner, setShowImportBanner] = useState(Boolean(location.state?.imported));
   // The import parser put several jobs' bullet points under the first job
   const bulletsUnassigned = Boolean(location.state?.importWarnings?.includes("experience-bullets-unassigned"));
+  // AI was skipped (quick import) or didn't finish in time: the rule-based parser read the sections
+  const importAiMessage = importAiNote(location.state?.importAiStatus, location.state?.importAiNotice);
   const dismissImportBanner = () => {
     setShowImportBanner(false);
     // Clear the flag so the banner doesn't come back when the page is refreshed
@@ -249,6 +252,11 @@ export default function Editor() {
               }
             >
               Please check each section, as imports aren't always perfect. You can change the template anytime.
+              {importAiMessage && (
+                <span className="mt-1 block font-medium text-warning" data-testid="import-ai-note">
+                  {importAiMessage}
+                </span>
+              )}
               {bulletsUnassigned && <span className="mt-1 block font-medium text-warning">We couldn't tell which bullets belong to which job. Please check your Experience section.</span>}
             </Alert>
           )}

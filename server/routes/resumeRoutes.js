@@ -10,7 +10,7 @@ import {
   getOriginal,
   getOriginalPreview,
 } from "../controllers/resumeController.js";
-import { importResume } from "../controllers/importController.js";
+import { importResume, quickImport } from "../controllers/importController.js";
 import { removePhoto, uploadPhoto } from "../controllers/photoController.js";
 import { protect } from "../middleware/auth.js";
 import { importLimiter, photoLimiter } from "../middleware/rateLimiter.js";
@@ -26,6 +26,7 @@ router.use(protect);
 router.route("/").get(getResumes).post(validate(resumeBody), createResume);
 // Rate limit first, so rejected requests don't even upload the file
 router.post("/import", importLimiter, uploadResumeFile, importResume);
+router.post("/import/:importId/quick", quickImport); // "Use quick import instead": skips the AI step
 router.post("/delete-many", validate(deleteManyBody), deleteManyResumes); // Bulk delete (dashboard): resumes and whole applications
 router.route("/:id").get(getResumeById).put(validate(resumeBody), updateResume).delete(deleteResume);
 router.post("/:id/duplicate", duplicateResume);

@@ -56,10 +56,12 @@ const httpError = (status, message) => Object.assign(new Error(message), { statu
 
 export { isAIEnabled };
 
-// Returns { parsed, notice }: parsed is the resume object, or null if no AI provider could produce
-// one (the caller then uses the rule-based parser); notice names the provider and model.
+// Returns { parsed, notice, failures }: parsed is the resume object, or null if no AI provider
+// could produce one in time (the caller then uses the rule-based parser); notice names the
+// provider and model; failures say what went wrong with each provider tried.
+//   signal - optional AbortSignal: aborting it ("Use quick import instead") stops the AI step
 // Throws a 422 if the resume is too long to parse completely, so we never save half a resume.
-export default async function parseWithAI(text) {
+export default async function parseWithAI(text, { signal } = {}) {
   const result = await generateJSON({
     feature: "import",
     system: SYSTEM_PROMPT,
@@ -67,8 +69,9 @@ export default async function parseWithAI(text) {
     schema: ResumeSchema,
     maxTokens: MAX_TOKENS,
     temperature: TEMPERATURE.extraction,
+    signal,
   });
-  if (result.output) return { parsed: result.output, notice: result.notice };
+  if (result.output) return { parsed: result.output, notice: result.notice, failures: result.failures };
 
   // Every provider's answer was cut off: don't save part of a resume
   if (result.failures.length && result.failures.every((failure) => failure.reason === "too_long")) {
@@ -77,5 +80,5 @@ export default async function parseWithAI(text) {
       "This resume is too long to import in one go. Try uploading a shorter version (for example the most recent pages), then add the rest in the editor."
     );
   }
-  return { parsed: null, notice: result.notice };
+  return { parsed: null, notice: result.notice, failures: result.failures };
 }

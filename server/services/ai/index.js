@@ -1,7 +1,7 @@
-import { configuredProviders, ollamaSettings } from "./config.js";
+import { configuredProviders, featureTimeoutMs, ollamaSettings } from "./config.js";
 import { featureOf } from "./features.js";
 import { checkOllama, ollamaGenerate, ollamaProblem, ollamaUsable } from "./ollama.js";
-import { anthropicGenerate } from "./anthropic.js";
+import { anthropicGenerate, CLAUDE_TIMEOUT_MS } from "./anthropic.js";
 
 // The one way features talk to an AI model. Every feature (import parsing, ATS feedback, the
 // optimizer, job analysis, tailoring, cover letters) calls generateJSON or generateText; none
@@ -34,15 +34,25 @@ const seconds = (ms) => {
   return `${value} second${value === 1 ? "" : "s"}`;
 };
 
+// How long one provider may take for this feature: the provider's own timeout (OLLAMA_TIMEOUT_MS,
+// or Claude's), or the feature's shorter limit (an import: AI_IMPORT_TIMEOUT_MS)
+export function timeLimitMs(feature, provider) {
+  const providerMs = provider === "ollama" ? ollamaSettings().timeoutMs : (featureOf(feature).claude.timeoutMs ?? CLAUDE_TIMEOUT_MS);
+  const own = featureTimeoutMs(feature);
+  return own ? Math.min(own, providerMs) : providerMs;
+}
+
 // Why a provider failed, for the user ("Ollama (qwen2.5:7b) took longer than 120 seconds")
-function failureText({ provider, model, reason }) {
+function failureText({ provider, model, reason, timeoutMs }) {
   const name = labelOf(provider, model);
   const local = provider === "ollama";
   switch (reason) {
     case "timeout":
       return local
-        ? `${name} took longer than ${seconds(ollamaSettings().timeoutMs)} (the local model may be too slow on this computer)`
+        ? `${name} took longer than ${seconds(timeoutMs ?? ollamaSettings().timeoutMs)} (the local model may be too slow on this computer)`
         : `${name} took too long to answer`;
+    case "cancelled":
+      return `${name} was skipped at your request`;
     case "unavailable":
       return local ? `${name} isn't running` : `${name} couldn't be reached`;
     case "model_missing":
@@ -95,21 +105,31 @@ function logUsage(feature, provider, model, usage, started, extra = "") {
   console.log(`[ai] ${feature}: ${provider} ${model}, ${usage.inputTokens} input + ${usage.outputTokens} output tokens, ${elapsed} s${extra}`);
 }
 
-async function generate(feature, { system, user, schema = null, maxTokens = 4000, temperature = 0.2 }) {
+async function generate(feature, { system, user, schema = null, maxTokens = 4000, temperature = 0.2, signal }) {
   const { log, claude } = featureOf(feature);
   const failures = [];
   for (const provider of availableProviders()) {
     const started = Date.now();
+    const timeoutMs = timeLimitMs(feature, provider);
+    // Cancelled (e.g. "Use quick import instead"): no provider is tried after that
+    if (signal?.aborted) {
+      failures.push({ provider, model: modelOf(provider, feature), reason: "cancelled" });
+      break;
+    }
     try {
       const result =
         provider === "ollama"
-          ? await ollamaGenerate(ollamaSettings(), { system, user, schema, maxTokens, temperature })
-          : await anthropicGenerate({ system, user, schema, maxTokens, claude });
+          ? await ollamaGenerate({ ...ollamaSettings(), timeoutMs }, { system, user, schema, maxTokens, temperature, signal })
+          : await anthropicGenerate({ system, user, schema, maxTokens, claude, timeoutMs, signal });
       logUsage(feature, provider, result.model, result.usage, started, result.attempts > 1 ? ` (${result.attempts} attempts)` : "");
       return { output: result.output, usage: result.usage, provider, model: result.model, failures, notice: successNotice(feature, provider, result.model, failures) };
     } catch (error) {
-      const failure = { provider, model: modelOf(provider, feature), reason: error.reason ?? "error" };
+      const failure = { provider, model: modelOf(provider, feature), reason: error.reason ?? "error", timeoutMs };
       failures.push(failure);
+      if (failure.reason === "cancelled") {
+        console.info(`${log}: ${labelOf(provider, failure.model)} cancelled after ${((Date.now() - started) / 1000).toFixed(1)} s`);
+        break;
+      }
       console.error(`${log}: ${labelOf(provider, failure.model)} failed (${failure.reason}): ${error.message}`);
       if (error.usage) logUsage(feature, provider, failure.model, error.usage, started, " (not used)");
     }
@@ -123,6 +143,9 @@ async function generate(feature, { system, user, schema = null, maxTokens = 4000
 //   system/user - the prompts
 //   maxTokens   - the longest answer allowed
 //   temperature - Ollama's sampling temperature (see TEMPERATURE)
+//   signal      - optional AbortSignal: aborting it cancels the request in progress, and no other
+//                 provider is tried (failures then end with reason "cancelled")
+// Each provider gets timeLimitMs(feature, provider).
 // Returns { output, usage: { inputTokens, outputTokens }, provider, model, failures, notice }
 export const generateJSON = ({ feature, schema, ...request }) => generate(feature, { ...request, schema });
 
@@ -147,7 +170,7 @@ export async function checkAIProviders() {
     const settings = ollamaSettings();
     ollama = await checkOllama(settings);
     if (ollama.ok) {
-      console.log(`Ollama: ${ollama.message} (timeout ${seconds(settings.timeoutMs)})`);
+      console.log(`Ollama: ${ollama.message} (timeout ${seconds(settings.timeoutMs)}, imports ${seconds(timeLimitMs("import", "ollama"))})`);
     } else {
       const next = providers.slice(providers.indexOf("ollama") + 1).find((name) => name !== "anthropic" || process.env.ANTHROPIC_API_KEY);
       console.warn(`Ollama: ${ollama.message}. Using ${next ? NAMES[next] : "rules only"} until it's ready.`);

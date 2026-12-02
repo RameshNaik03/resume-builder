@@ -89,9 +89,11 @@ const estimateTokens = (text) => Math.ceil(text.length / 3);
 // POSTs JSON with node:http, not fetch: with stream: false Ollama sends nothing (not even the
 // headers) until the whole answer is written, which on a CPU takes minutes, and fetch (undici)
 // gives up after 300 s without headers whatever the timeout. Here the only limit is ours.
-// Resolves { status, text }; rejects with { timedOut: true } at the deadline, or a socket error.
-function postJSON(url, body, timeoutMs) {
+// Resolves { status, text }; rejects with { timedOut: true } at the deadline, { cancelled: true }
+// when `signal` aborts (the request is dropped, so Ollama stops working on it), or a socket error.
+function postJSON(url, body, timeoutMs, signal) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(Object.assign(new Error("cancelled"), { cancelled: true }));
     const target = new URL(url);
     const payload = JSON.stringify(body);
     const request = (target.protocol === "https:" ? https : http).request(
@@ -106,21 +108,28 @@ function postJSON(url, body, timeoutMs) {
       }
     );
     const timer = setTimeout(() => request.destroy(Object.assign(new Error("timed out"), { timedOut: true })), timeoutMs);
+    const cancel = () => request.destroy(Object.assign(new Error("cancelled"), { cancelled: true }));
+    signal?.addEventListener("abort", cancel, { once: true });
     request.on("error", reject);
-    request.on("close", () => clearTimeout(timer));
+    request.on("close", () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+    });
     request.end(payload);
   });
 }
 
 // One /api/chat request. Returns the response body, or throws an AIProviderError.
-async function chat(settings, body, deadline) {
+async function chat(settings, body, deadline, signal) {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw timeoutError(settings);
   let response;
   try {
-    response = await postJSON(`${settings.url}/api/chat`, body, remaining);
+    response = await postJSON(`${settings.url}/api/chat`, body, remaining, signal);
   } catch (error) {
     if (error.timedOut) throw timeoutError(settings);
+    // Cancelled by the app (e.g. "Use quick import instead"): Ollama itself is fine
+    if (error.cancelled) throw new AIProviderError("cancelled", "the request was cancelled");
     remember(settings, { ok: false, reason: "unavailable", message: `not reachable at ${settings.url}` });
     throw new AIProviderError("unavailable", `Ollama isn't reachable at ${settings.url} (${error.code ?? error.message})`);
   }
@@ -141,11 +150,12 @@ async function chat(settings, body, deadline) {
   return data;
 }
 
-const timeoutError = (settings) => new AIProviderError("timeout", `Ollama (${settings.model}) didn't finish within ${settings.timeoutMs} ms (OLLAMA_TIMEOUT_MS)`);
+const timeoutError = (settings) => new AIProviderError("timeout", `Ollama (${settings.model}) didn't finish within ${settings.timeoutMs} ms`);
 
-// { system, user, schema (zod, or null for text), maxTokens, temperature }
+// settings: ollamaSettings(), with timeoutMs the limit for this request (retries included)
+// { system, user, schema (zod, or null for text), maxTokens, temperature, signal (to cancel) }
 // Returns { output, usage: { inputTokens, outputTokens }, model, attempts }
-export async function ollamaGenerate(settings, { system, user, schema, maxTokens, temperature }) {
+export async function ollamaGenerate(settings, { system, user, schema, maxTokens, temperature, signal }) {
   // Ollama silently cuts the start of a prompt that doesn't fit its context window (the system
   // prompt first), so a request that wouldn't fit is refused here instead
   const inputTokens = estimateTokens(system) + estimateTokens(user);
@@ -169,7 +179,7 @@ export async function ollamaGenerate(settings, { system, user, schema, maxTokens
   const attempts = schema ? 2 : 1; // JSON: one retry when the reply isn't valid
   let problem = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const data = await chat(settings, body, deadline);
+    const data = await chat(settings, body, deadline, signal);
     usage.inputTokens += data.prompt_eval_count ?? 0;
     usage.outputTokens += data.eval_count ?? 0;
     // Cut off at num_predict: the answer is incomplete, never use part of it

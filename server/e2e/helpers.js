@@ -170,7 +170,8 @@ export async function launchBrowser(register) {
 
 // Starts the API, Vite and a browser for the test `t`. Returns { browser, register, api(...) }.
 // Everything is stopped in t.after, which also runs when a test fails.
-export async function startStack(t, name) {
+//   env - extra settings for the API (e.g. AI_PROVIDERS and OLLAMA_URL for a stand-in Ollama)
+export async function startStack(t, name, { env = {} } = {}) {
   for (const port of [API_PORT, CLIENT_PORT]) {
     if (await portInUse(port)) throw new Error(`Port ${port} is already in use. Stop what's running there, or set API_PORT / CLIENT_PORT.`);
   }
@@ -194,6 +195,7 @@ export async function startStack(t, name) {
       CLOUDINARY_API_SECRET: "",
       CLOUDINARY_URL: "",
       RESEND_API_KEY: "",
+      ...env,
     },
   });
   const vite = start("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort"], {

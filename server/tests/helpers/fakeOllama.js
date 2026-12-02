@@ -16,10 +16,12 @@ import { resetOllamaHealth } from "../../services/ai/ollama.js";
 //     model     - OLLAMA_MODEL (default qwen2.5:7b)
 //     timeoutMs - OLLAMA_TIMEOUT_MS (default: not set, so the app's default)
 //     providers - AI_PROVIDERS (default "ollama")
-// Returns { url, requests, tagsRequests, close }: requests are the /api/chat bodies received.
+// Returns { url, requests, tagsRequests, dropped, close }: requests are the /api/chat bodies
+// received; dropped counts delayed requests the app hung up on before they were answered.
 export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", timeoutMs, providers = "ollama" } = {}) {
   const requests = [];
   let tagsRequests = 0;
+  let dropped = 0; // Delayed requests the app hung up on before the answer (a timeout or a cancel)
   const send = (res, status, body) => {
     if (res.destroyed) return;
     res.writeHead(status, { "content-type": "application/json" });
@@ -27,8 +29,15 @@ export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", t
   };
   const answer = (res, request, reply) => {
     if (reply?.delayMs) {
-      const timer = setTimeout(() => answer(res, request, reply.answer ?? {}), reply.delayMs);
-      res.on("close", () => clearTimeout(timer));
+      let answered = false;
+      const timer = setTimeout(() => {
+        answered = true;
+        answer(res, request, reply.answer ?? {});
+      }, reply.delayMs);
+      res.on("close", () => {
+        clearTimeout(timer);
+        if (!answered) dropped++;
+      });
       return;
     }
     if (reply?.error) return send(res, reply.status ?? 500, { error: reply.error });
@@ -74,6 +83,9 @@ export async function startFakeOllama(respond, { models, model = "qwen2.5:7b", t
     requests,
     get tagsRequests() {
       return tagsRequests;
+    },
+    get dropped() {
+      return dropped;
     },
     close: () => {
       for (const [key, value] of Object.entries(previous)) {
