@@ -15,7 +15,7 @@
     "test:ollama": "node --env-file=tests/ollama.env --test tests/ats-analyze.test.js tests/ats-optimize.test.js tests/coverLetters.test.js tests/import.test.js tests/jobs.test.js tests/tailoring.test.js",
     "test:import-regression": "node --test tests/import-regression.test.js",
     "test:roundtrip": "node --test e2e/roundtrip.test.js",
-    "test:e2e": "node --test --test-concurrency=1 e2e/browser-cleanup.test.js e2e/ats-checker.test.js e2e/ats-review.test.js e2e/fit-one-page.test.js e2e/tailor.test.js e2e/coverLetter.test.js e2e/pdf-download.test.js e2e/import-original.test.js e2e/import-progress.test.js e2e/no-overflow.test.js e2e/app-shell.test.js e2e/auth-pages.test.js e2e/settings.test.js",
+    "test:e2e": "node --test --test-concurrency=1 e2e/browser-cleanup.test.js e2e/ats-checker.test.js e2e/ats-review.test.js e2e/fit-one-page.test.js e2e/tailor.test.js e2e/coverLetter.test.js e2e/pdf-download.test.js e2e/import-original.test.js e2e/import-progress.test.js e2e/no-overflow.test.js e2e/app-shell.test.js e2e/auth-pages.test.js e2e/settings.test.js e2e/production-build.test.js",
     "screenshots": "node e2e/screenshots.js"
   },
   "author": "Ramesh Naik",

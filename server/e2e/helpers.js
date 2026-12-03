@@ -168,10 +168,29 @@ export async function launchBrowser(register) {
   return browser;
 }
 
+// Builds the React app for production into a new temporary folder (the test API's address is
+// built in, as VITE_API_URL is read at build time) and returns that folder
+function buildClient() {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "resume-builder-e2e-build-"));
+  try {
+    execSync(`npx vite build --outDir "${outDir}" --emptyOutDir --logLevel warn`, {
+      cwd: CLIENT_DIR,
+      env: { ...process.env, VITE_API_URL: API },
+      stdio: "pipe",
+    });
+  } catch (error) {
+    fs.rmSync(outDir, { recursive: true, force: true });
+    throw new Error(`The production build failed:\n${error.stdout}${error.stderr}`);
+  }
+  return outDir;
+}
+
 // Starts the API, Vite and a browser for the test `t`. Returns { browser, register, api(...) }.
 // Everything is stopped in t.after, which also runs when a test fails.
-//   env - extra settings for the API (e.g. AI_PROVIDERS and OLLAMA_URL for a stand-in Ollama)
-export async function startStack(t, name, { env = {} } = {}) {
+//   env        - extra settings for the API (e.g. AI_PROVIDERS and OLLAMA_URL for a stand-in Ollama)
+//   production - serve the production build (vite build + vite preview) instead of the dev
+//                server: chunk splitting and minification only happen there
+export async function startStack(t, name, { env = {}, production = false } = {}) {
   for (const port of [API_PORT, CLIENT_PORT]) {
     if (await portInUse(port)) throw new Error(`Port ${port} is already in use. Stop what's running there, or set API_PORT / CLIENT_PORT.`);
   }
@@ -198,17 +217,23 @@ export async function startStack(t, name, { env = {} } = {}) {
       ...env,
     },
   });
-  const vite = start("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort"], {
-    cwd: CLIENT_DIR,
-    env: { ...process.env, VITE_API_URL: API },
-  });
-
   let closeBrowser = async () => {};
+  let buildDir = null;
+  let vite = null;
+  // Registered before the build, so a failed build still stops the API and drops the database
   t.after(async () => {
     await closeBrowser();
-    stop(vite);
+    if (vite) stop(vite);
     stop(apiProcess);
+    if (buildDir) fs.rmSync(buildDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     await db.drop();
+  });
+
+  if (production) buildDir = buildClient();
+  const viteArgs = production ? ["vite", "preview", "--outDir", buildDir] : ["vite"];
+  vite = start("npx", [...viteArgs, "--port", String(CLIENT_PORT), "--strictPort"], {
+    cwd: CLIENT_DIR,
+    env: { ...process.env, VITE_API_URL: API },
   });
 
   await waitForUrl(`${API}/health`, "The API", apiProcess);
