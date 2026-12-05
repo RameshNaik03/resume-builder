@@ -2,9 +2,13 @@
 # ATS checker / review screens (test:e2e). They run the real API, the React app (Vite) and a
 # headless Chrome installed on the runner, against MongoDB.
 # Runs on pull requests to main, and from the Actions tab ("Run workflow").
+# On every push to main, only the production build test (test:production): the built app
+# (vite build + vite preview) can crash where the dev server works. test:e2e includes it too.
 name: Browser tests
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -24,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [test:roundtrip, test:e2e]
+        suite: ${{ github.event_name == 'push' && fromJSON('["test:production"]') || fromJSON('["test:roundtrip", "test:e2e"]') }}
     services:
       mongo:
         # Exact version, the same as server/docker-compose.yml. Not 8.x: it refuses to start on
@@ -78,6 +82,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: ${{ matrix.suite == 'test:e2e' && 'e2e' || 'roundtrip' }}-output
+          name: ${{ matrix.suite == 'test:e2e' && 'e2e' || matrix.suite == 'test:production' && 'production' || 'roundtrip' }}-output
           path: ${{ runner.temp }}/resume-builder-e2e
           if-no-files-found: ignore

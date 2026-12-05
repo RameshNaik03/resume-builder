@@ -140,6 +140,13 @@ test("PDF round trip: every template exports a PDF an ATS can read", async (t) =
     await t.test(name, async () => {
       await api("PUT", `/resumes/${resumeId}`, token, { template: id, design, skillLevels });
       await editor.goto(`${APP}/editor/${resumeId}`, { waitUntil: "networkidle0" });
+      // Default 30 s timeout, kept on purpose. In December 2026 one run timed out here once
+      // (minimal-grid-slate-blue, case 97 of 104): the page had loaded but the editor never
+      // drew. Checked afterwards: the suite doesn't slow down over a run (time per template flat
+      // at ~2 s, start to end), and the editor and print tabs, DOM nodes, listeners, browser
+      // memory (~700-950 MB) and the test process (~150 MB) don't grow between templates. A
+      // stress run of every template 4 times (392 editor loads, 28 minutes) never stalled. If
+      // it happens again, record the page's text, console errors and failed requests here first.
       await editor.waitForSelector("div.invisible > div");
       await sleep(300); // Page breaks are worked out after the first layout
 
