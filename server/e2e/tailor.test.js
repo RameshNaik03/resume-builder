@@ -143,10 +143,21 @@ test("Tailor to a job", async (t) => {
     assert.doesNotMatch(stroke, /stroke-(success|warning|danger)/);
     assert.match(await textOf('[data-testid="breakdown"]'), /Must-haves\s*3 of 4/); // Node.js, Kafka, PostgreSQL of 4 (Docker moved, REST APIs removed)
 
-    // The evidence quote shows on hover
-    await page.hover('[data-skill="Kafka"]');
-    const tooltip = await page.$eval("#evidence-Kafka", (el) => ({ visible: getComputedStyle(el).display !== "none", text: el.innerText }));
-    assert.ok(tooltip.visible && tooltip.text.includes("Moved 14 services to Kafka consumers"), JSON.stringify(tooltip));
+    // The evidence quote shows on focus (keyboard and touch, every device) and on hover. Tailwind's
+    // hover styles only apply where the device can hover (@media (hover: hover)); headless Chrome
+    // on Linux (CI) reports a device that can't, so hover is only checked where it can.
+    const tooltip = () => page.$eval("#evidence-Kafka", (el) => ({ visible: getComputedStyle(el).display !== "none", text: el.innerText }));
+    await page.focus('[data-skill="Kafka"]');
+    const focused = await tooltip();
+    assert.ok(focused.visible && focused.text.includes("Moved 14 services to Kafka consumers"), `on focus: ${JSON.stringify(focused)}`);
+    await page.mouse.move(0, 0); // Not over the skill, wherever the earlier clicks left it
+    await page.evaluate(() => document.activeElement.blur());
+    assert.equal((await tooltip()).visible, false, "hidden again after focus leaves");
+    if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+      await page.hover('[data-skill="Kafka"]');
+      const hovered = await tooltip();
+      assert.ok(hovered.visible && hovered.text.includes("Moved 14 services to Kafka consumers"), `on hover: ${JSON.stringify(hovered)}`);
+    }
   });
 
   await t.test("I have this skill: Skills + an edited bullet, and the % goes up", async () => {
