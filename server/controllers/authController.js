@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
-import { EMAIL_REGEX, escapeHtml, generateToken, hashToken, passwordProblem, randomToken } from "../utils/security.js";
+import { resetPasswordEmail } from "../utils/emails.js";
+import { EMAIL_REGEX, generateToken, hashToken, passwordProblem, randomToken } from "../utils/security.js";
 
 const RESET_TOKEN_MINUTES = 15; // How long a reset link stays valid
 
@@ -82,12 +83,7 @@ export const forgotPassword = async (req, res) => {
 
   const resetUrl = `${process.env.CLIENT_URL}/reset-password/${token}`;
   try {
-    await sendEmail({
-      to: user.email,
-      subject: "Reset your Resume Builder password",
-      text: `Hi ${user.name},\n\nClick the link below to choose a new password. It expires in ${RESET_TOKEN_MINUTES} minutes.\n\n${resetUrl}\n\nIf you didn't ask for this, you can ignore this email. Your password won't change.`,
-      html: `<p>Hi ${escapeHtml(user.name)},</p><p>Click the link below to choose a new password. It expires in ${RESET_TOKEN_MINUTES} minutes.</p><p><a href="${resetUrl}">Reset my password</a></p><p>If you didn't ask for this, you can ignore this email. Your password won't change.</p>`,
-    });
+    await sendEmail({ to: user.email, ...resetPasswordEmail({ name: user.name, url: resetUrl, minutes: RESET_TOKEN_MINUTES }) });
   } catch (error) {
     // Don't leave a usable token behind if the email never went out
     user.resetPasswordTokenHash = undefined;

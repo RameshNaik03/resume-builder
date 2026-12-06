@@ -16,6 +16,7 @@ const REAL_SERVICE_KEYS = [
   "CLOUDINARY_API_SECRET",
   "CLOUDINARY_URL",
   "RESEND_API_KEY",
+  "RESEND_BASE_URL",
   // And never the Ollama on this computer: AI tests start a stand-in (helpers/fakeOllama.js)
   "AI_PROVIDERS",
   "OLLAMA_URL",

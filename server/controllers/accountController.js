@@ -6,7 +6,8 @@ import Job from "../models/Job.js";
 import CoverLetter from "../models/CoverLetter.js";
 import OriginalFile from "../models/OriginalFile.js";
 import sendEmail from "../utils/sendEmail.js";
-import { EMAIL_REGEX, escapeHtml, generateToken, hashToken, maskEmail, passwordProblem, randomToken } from "../utils/security.js";
+import { accountDeletedEmail, confirmEmailChangeEmail, emailChangingEmail, passwordChangedEmail } from "../utils/emails.js";
+import { EMAIL_REGEX, generateToken, hashToken, passwordProblem, randomToken } from "../utils/security.js";
 import { deletePhotosOrQueue, downloadPhoto, isPhotoStorageConfigured, looksLikeImage, saveAvatar } from "../services/photoStorage.js";
 
 // Account settings: profile, email, password, sessions, preferences, and the user's data
@@ -168,12 +169,7 @@ export const requestEmailChange = async (req, res) => {
 
   const confirmUrl = `${process.env.CLIENT_URL}/confirm-email/${token}`;
   try {
-    await sendEmail({
-      to: email,
-      subject: "Confirm your new Resume Builder email",
-      text: `Hi ${user.name},\n\nClick the link below to use this address for your Resume Builder account. It expires in ${EMAIL_CHANGE_MINUTES} minutes and works once.\n\n${confirmUrl}\n\nIf you didn't ask for this, you can ignore this email.`,
-      html: `<p>Hi ${escapeHtml(user.name)},</p><p>Click the link below to use this address for your Resume Builder account. It expires in ${EMAIL_CHANGE_MINUTES} minutes and works once.</p><p><a href="${confirmUrl}">Confirm my new email</a></p><p>If you didn't ask for this, you can ignore this email.</p>`,
-    });
+    await sendEmail({ to: email, ...confirmEmailChangeEmail({ name: user.name, url: confirmUrl, minutes: EMAIL_CHANGE_MINUTES }) });
   } catch (error) {
     // Don't leave a usable link behind if the email never went out
     user.pendingEmail = undefined;
@@ -184,12 +180,7 @@ export const requestEmailChange = async (req, res) => {
     fail(res, 500, "We couldn't send the email right now. Please try again later.");
   }
 
-  await notify({
-    to: user.email,
-    subject: "Your Resume Builder email is being changed",
-    text: `Hi ${user.name},\n\nYour email is being changed to ${maskEmail(email)}. If this wasn't you, change your password.`,
-    html: `<p>Hi ${escapeHtml(user.name)},</p><p>Your email is being changed to ${escapeHtml(maskEmail(email))}. If this wasn't you, change your password.</p>`,
-  });
+  await notify({ to: user.email, ...emailChangingEmail({ name: user.name, newEmail: email }) });
 
   res.json({ message: `We've sent a confirmation link to ${email}. Your email changes once you open it.`, pendingEmail: email });
 };
@@ -253,12 +244,7 @@ export const changePassword = async (req, res) => {
   user.resetPasswordExpires = undefined;
   await user.save();
 
-  await notify({
-    to: user.email,
-    subject: "Your Resume Builder password was changed",
-    text: `Hi ${user.name},\n\nThe password for your Resume Builder account was just changed, and every other device was logged out.\n\nIf this wasn't you, reset your password right away: ${process.env.CLIENT_URL}/forgot-password`,
-    html: `<p>Hi ${escapeHtml(user.name)},</p><p>The password for your Resume Builder account was just changed, and every other device was logged out.</p><p>If this wasn't you, <a href="${process.env.CLIENT_URL}/forgot-password">reset your password</a> right away.</p>`,
-  });
+  await notify({ to: user.email, ...passwordChangedEmail({ name: user.name, forgotPasswordUrl: `${process.env.CLIENT_URL}/forgot-password` }) });
 
   res.json({ message: "Your password has been changed. Other devices have been logged out.", token: generateToken(user) });
 };
@@ -354,12 +340,7 @@ export const deleteAccount = async (req, res) => {
   ]);
   await User.deleteOne({ _id: userId });
 
-  await notify({
-    to: user.email,
-    subject: "Your Resume Builder account was deleted",
-    text: `Hi ${user.name},\n\nYour Resume Builder account and all its data (resumes, uploaded files, jobs, cover letters and photos) have been permanently deleted.\n\nThanks for using Resume Builder.`,
-    html: `<p>Hi ${escapeHtml(user.name)},</p><p>Your Resume Builder account and all its data (resumes, uploaded files, jobs, cover letters and photos) have been permanently deleted.</p><p>Thanks for using Resume Builder.</p>`,
-  });
+  await notify({ to: user.email, ...accountDeletedEmail({ name: user.name }) });
 
   res.json({ message: "Your account and all its data have been deleted." });
 };

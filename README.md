@@ -273,6 +273,23 @@ How it behaves:
 - **Server** (e.g. Render or Railway): root directory `server`, build `npm ci`, start `npm start`, health check path `/api/health`. Set `NODE_ENV=production`, `MONGO_URI` (Atlas), `JWT_SECRET` (32+ random characters) and `CLIENT_URL` (the client's URL), plus the optional keys from `.env.example`. The server refuses to start if a required setting is missing or the secret is too weak, and lists what to fix in the log.
 - **Client** (e.g. Vercel): root directory `client`, build `npm run build`, output `dist`, and set `VITE_API_URL` to the server's URL + `/api`. `client/vercel.json` sends every path to `index.html`, so links like `/dashboard` or the password reset link work when opened directly.
 
+### Email (Resend)
+
+The server sends account emails through [Resend](https://resend.com): password reset, email change (a link to the new address, a notice to the old one), password changed and account deleted. Set `RESEND_API_KEY` and `EMAIL_FROM` on the server. Without a key, each email is printed in the server's terminal instead, so these features still work locally.
+
+**Who can receive email with Resend's test sender.** Until you verify a domain, send from `ResumeCraft <onboarding@resend.dev>`. That address only delivers to the email you signed up to Resend with. Resend refuses any other recipient (`validation_error`, logged as `Email failed: validation_error`), and the user sees "We couldn't send the email right now". So with the test sender, password reset only works for an account registered with your own Resend login email. It's fine for trying the app, but not for real users.
+
+**Verifying a domain (for real users).**
+
+1. In Resend, open **Domains → Add domain** and enter a domain you own. A subdomain such as `mail.yourdomain.com` keeps this email separate from your main domain's.
+2. Add the DNS records Resend shows (an SPF `TXT` record, a DKIM `TXT` record and an `MX` record) at your DNS provider. Adding a DMARC record (`_dmarc`, e.g. `v=DMARC1; p=none;`) also helps delivery.
+3. Wait until Resend shows the domain as **Verified** (usually minutes, up to a day or two while DNS updates).
+4. Set `EMAIL_FROM` on the server to an address on that domain, e.g. `ResumeCraft <hello@mail.yourdomain.com>`, and restart it. Any recipient can now get email.
+
+**Checking an email that didn't arrive.** Each email logs one line on the server: `Email sent: id=<id>` or `Email failed: <error name>`. The log never includes the address, the link or Resend's error message. Search Resend's **Emails** page for that id to see what happened to it: `delivered` means the recipient's mail server accepted it, so check the spam folder. `bounced` means the address rejected it. `complained` means it was marked as spam. `suppressed` means Resend didn't send it, because that address bounced or complained before (remove it from Resend's suppression list to send again).
+
+Each email has a plain-text and an HTML version with the same short text, a subject naming ResumeCraft, links written out in full and no images (`server/utils/emails.js`). Mail providers trust messages like these more.
+
 ---
 
 ## Testing
@@ -306,6 +323,7 @@ npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 | Uploaded originals | `original-files.test.js` | An imported resume's original file: stored unchanged and private to its owner, shown and downloaded through `GET /resumes/:id/original`, the DOCX preview, the ATS check on the original, never carried into copies, deleted with its resume |
 | Production | `production.test.js` | The startup check for required settings (and a strong `JWT_SECRET` in production), the warning for missing Cloudinary keys in production, the health check, no `X-Powered-By` header |
 | Account settings | `account.test.js` | Profile and avatar (validation, square crop), contact details and preferences as defaults for new resumes, cover letters and tailoring; email change (wrong password, address in use, link to the new address, notice to the old one, expired / reused / other user's token); password change logging out other sessions; log out everywhere; rate limits |
+| Emails | `email.test.js` | Every account email has a plain-text and an HTML version with the same words, a subject naming ResumeCraft, links written out in full, no images or spammy wording, and a name that can't inject HTML; `sendEmail` sends both versions from `EMAIL_FROM` (default `ResumeCraft <onboarding@resend.dev>`) and logs one line, `Email sent: id=<id>` or `Email failed: <error name>`, never Resend's error message; "forgot password" through the API logs no address, token or key. Resend is replaced by a local stand-in |
 | Account data | `account-data.test.js` | The ZIP export (all the user's JSON, originals and photos, nothing of anyone else's; rate limit) and account deletion (nothing left in any collection or on Cloudinary; other users untouched) |
 | Pending deletions | `pending-deletions.test.js` | Cloudinary deletions that fail (or can't run without keys) are queued and retried until they succeed (`npm run cloudinary:retry`, also on every server start) |
 | ATS optimize | `ats-optimize.test.js` | The improved copy: structure fixes, every change listed, keywords, AI rewrite safety checks; never adds a skill that isn't in the original |
