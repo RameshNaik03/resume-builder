@@ -159,7 +159,7 @@ test("Tailor to a job", async (t) => {
     await page.click('input[name="placement-kubernetes"][value="bullet"]');
     // The draft follows the note; edit it
     assert.equal(await page.$eval("#bullet-kubernetes", (el) => el.value), "Ran our services on Kubernetes in production");
-    await page.click("#bullet-kubernetes", { clickCount: 3 });
+    await page.click("#bullet-kubernetes", { count: 3 });
     await page.type("#bullet-kubernetes", "Ran the team's services on Kubernetes in production");
     await clickText("button", "Add it");
     await page.waitForFunction((value) => Number(document.querySelector('[data-testid="match-score"]').dataset.score) > value, { timeout: 10000 }, before);
@@ -176,7 +176,7 @@ test("Tailor to a job", async (t) => {
     await page.select("#where-graphql", "project:Queuebench");
     await page.type("#note-graphql", "Queuebench has a GraphQL API for its results");
     await page.click('input[name="placement-graphql"][value="bullet"]');
-    await page.click("#bullet-graphql", { clickCount: 3 });
+    await page.click("#bullet-graphql", { count: 3 });
     await page.type("#bullet-graphql", "Built a GraphQL API used by 500 teams");
     await clickText("button", "Add it");
     await page.waitForSelector('form[aria-label="Confirm GraphQL"] [role="alert"]', { timeout: 10000 });

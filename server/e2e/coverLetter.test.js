@@ -157,7 +157,7 @@ test("Cover letters", async (t) => {
   await t.test("answering 'Why this company?' fills the placeholder", async () => {
     assert.equal(await page.$("#regen-salary"), null, "no salary field for an English letter");
     assert.equal(await page.$eval("#regen-achievement", (el) => el.value), "Ich habe unsere Abrechnung auf Kafka umgestellt", "the answers carry over");
-    await page.click("#regen-achievement", { clickCount: 3 });
+    await page.click("#regen-achievement", { count: 3 });
     await page.keyboard.press("Backspace");
     await page.type("#regen-achievement", "I moved our billing to Kafka streams");
     await page.type("#regen-why", "Your payments platform is the kind of system I like to build");

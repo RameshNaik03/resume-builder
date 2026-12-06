@@ -32,7 +32,7 @@
     "jsonwebtoken": "^9.0.3",
     "jszip": "3.10.2",
     "mammoth": "^1.13.0",
-    "mongoose": "^9.11.4",
+    "mongoose": "^9.13.2",
     "multer": "^2.4.0",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "5.4.296",
@@ -43,6 +43,11 @@
   "devDependencies": {
     "nodemon": "^3.1.14",
     "oxlint": "^1.88.0",
-    "puppeteer-core": "^24.43.1"
+    "puppeteer-core": "^26.0.0"
+  },
+  "overrides": {
+    "nodemon": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
