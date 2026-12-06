@@ -70,7 +70,7 @@ A full stack resume builder: create professional, ATS-friendly resumes with a li
 | Frontend | React 19, Vite, Tailwind CSS v4, React Router, React Hook Form, Axios, Tiptap (rich text), dnd kit (drag and drop), react-easy-crop, react-to-print, react-hot-toast |
 | Backend | Node.js, Express 5, JWT (jsonwebtoken), bcryptjs, express-rate-limit, Multer, pdf-parse + pdf.js and Mammoth (reading PDF/DOCX), sanitize-html, Zod |
 | Database | MongoDB Atlas with Mongoose (MongoDB in Docker for local development) |
-| Services | Ollama (local AI, optional) and/or the Claude API (optional) for import, ATS feedback, tailoring and cover letters; Cloudinary (photos); Resend (password reset emails) |
+| Services | Ollama (local or Ollama Cloud, optional) and/or the Claude API (optional) for import, ATS feedback, tailoring and cover letters; Cloudinary (photos); Resend (password reset emails) |
 | Testing and CI | Node's test runner, Puppeteer (browser tests), GitHub Actions |
 
 ---
@@ -268,9 +268,42 @@ How it behaves:
 - **Same safety checks.** Ollama's output goes through exactly the same checks as Claude's: rewrites that add numbers, skills, companies or titles are dropped (and logged with the reason), and a result is used whole or not at all.
 - **Logs.** Each AI request logs its feature, provider, model, token counts (`prompt_eval_count`, `eval_count`) and time, never the resume's content.
 
+### 6. Optional: AI with Ollama Cloud (for a hosted server)
+
+A server on Render (or any host) can't reach Ollama on your computer. [Ollama Cloud](https://docs.ollama.com/cloud) runs the same API on Ollama's servers, so the deployed app can use AI with the same `ollama` provider.
+
+|  | Local Ollama | Ollama Cloud |
+|---|---|---|
+| `OLLAMA_URL` | `http://localhost:11434` | `https://ollama.com` |
+| `OLLAMA_API_KEY` | not needed | required: create one at [ollama.com/settings/keys](https://ollama.com/settings/keys) |
+| `OLLAMA_MODEL` | a model you pulled, e.g. `qwen2.5:7b` | a cloud model, e.g. `gpt-oss:120b` (list: [ollama.com/search?c=cloud](https://ollama.com/search?c=cloud), or `curl https://ollama.com/api/tags`) |
+| JSON answers | the schema is sent as `format`, so Ollama constrains the output | cloud models don't support structured outputs, so the schema and "Reply with JSON only" go in the system prompt, and the JSON is taken out of the reply |
+| Where resume text goes | stays on your computer | processed on Ollama's servers |
+
+**Model.** `gpt-oss:120b` is a good default: it's on Ollama Cloud's model list and follows long instructions and JSON formats well. Use the name exactly as `/api/tags` lists it (the `-cloud` / `:cloud` names are only for the local Ollama app).
+
+**Render settings** (Environment):
+
+```env
+AI_PROVIDERS=ollama
+OLLAMA_URL=https://ollama.com
+OLLAMA_MODEL=gpt-oss:120b
+OLLAMA_API_KEY=<your Ollama API key>
+OLLAMA_TIMEOUT_MS=120000
+AI_DAILY_LIMIT_PER_USER=10
+```
+
+How it behaves:
+
+- **The key.** With `OLLAMA_API_KEY` set, every Ollama request (local or cloud) sends `Authorization: Bearer <key>`. The key is never logged; the startup log only says `API key set`. With `OLLAMA_URL` on ollama.com and no key, the server refuses to start and says why.
+- **Same checks.** The reply is validated against the same schema, retried once if it isn't valid JSON or doesn't match, then the rules. All the safety checks (no new numbers, skills, companies or titles) run unchanged.
+- **Limits and errors.** A wrong key (401/403), the usage limit (429) and server errors (5xx) never break a feature: it uses the rules and says why, e.g. "Ollama Cloud's free limit is reached, so this was tailored with rules only. Try again later." After such an error, Ollama is skipped for a minute, then tried again.
+- **A daily limit per user.** The account's limit is shared by every visitor, so `AI_DAILY_LIMIT_PER_USER` caps AI requests per user per day (UTC). Logged-out visitors (the ATS checker) are counted by a hash of their IP address, never the address itself. Each request to the AI layer counts once, with its retry and fallbacks; a flow with several AI steps counts each (on the Tailor page, reading the job and tailoring the resume are 2). Past the limit, features use the rules with the notice "You've used today's 10 AI requests, so this was tailored with rules only. AI is available again tomorrow." Empty or `0` means no limit. The server warns at startup when Ollama Cloud is used without one.
+- **Privacy.** With Ollama Cloud, the resume and job text in each request is processed on Ollama's servers (primarily in the US). Ollama says it doesn't log or store prompts and responses and doesn't train on them ([cloud FAQ](https://docs.ollama.com/cloud)). If that isn't acceptable for your users, use local Ollama or `AI_PROVIDERS=off`.
+
 ### Deploying
 
-- **Server** (e.g. Render or Railway): root directory `server`, build `npm ci`, start `npm start`, health check path `/api/health`. Set `NODE_ENV=production`, `MONGO_URI` (Atlas), `JWT_SECRET` (32+ random characters) and `CLIENT_URL` (the client's URL), plus the optional keys from `.env.example`. The server refuses to start if a required setting is missing or the secret is too weak, and lists what to fix in the log.
+- **Server** (e.g. Render or Railway): root directory `server`, build `npm ci`, start `npm start`, health check path `/api/health`. Set `NODE_ENV=production`, `MONGO_URI` (Atlas), `JWT_SECRET` (32+ random characters) and `CLIENT_URL` (the client's URL), plus the optional keys from `.env.example` (for AI on Render, see "AI with Ollama Cloud" above). The server refuses to start if a required setting is missing or the secret is too weak, and lists what to fix in the log.
 - **Client** (e.g. Vercel): root directory `client`, build `npm run build`, output `dist`, and set `VITE_API_URL` to the server's URL + `/api`. `client/vercel.json` sends every path to `index.html`, so links like `/dashboard` or the password reset link work when opened directly.
 
 ### Email (Resend)
@@ -318,6 +351,7 @@ npm run test:roundtrip    # PDF round trip for all 96 templates (~3 min)
 | ATS analyze | `ats-analyze.test.js` | The score: validation, categories and checks, job description keywords, risky layouts (columns, tables, headers, scans), saved resumes, the AI review, rate limit |
 | ATS review | `ats-review.test.js` | The optimizer's review step: the review saved on the new resume, rejecting each kind of change reverts it exactly (and accepting re-applies it), accept all / reject all, the skills checklist, re-scoring, the dashboard badge, locking the decisions once the resume is edited in the editor (ticked skills and re-scoring still work and keep the edits) |
 | AI providers | `ai-providers.test.js` | The AI layer against a stand-in Ollama server: a valid answer (stream off, the JSON schema as `format`, temperature, token usage logged); invalid JSON retried once, then used; invalid twice, or JSON that doesn't match the schema, falls back to the rules; an answer cut off is never used; a prompt too long for the context window isn't sent; the model not pulled (startup check prints `run: ollama pull`), the server down and a timeout, each with its notice; the fallback chain Ollama → Claude → rules in the configured order; `AI_PROVIDERS` parsing and warnings; logs never contain the model's output; an import through the API (never half a resume saved); an import's own time limit (`AI_IMPORT_TIMEOUT_MS`) falling back to the rule-based parser while tailoring keeps the longer one; the streamed progress steps, "Use quick import instead" (only for your own import, stopping the AI request) and closing the page mid-import (nothing saved) |
+| Ollama Cloud | `ollama-cloud.test.js` | Against a stand-in Ollama acting as the cloud: `Authorization: Bearer` only when `OLLAMA_API_KEY` is set (chat and the health check); no `format` for the cloud, the schema and "Reply with JSON only" in the system prompt, JSON taken out of a fence or surrounding text, then validated, retried once, then the rules; local Ollama keeps `format`; 401/403, 429 and 5xx (also a non-JSON error page) each fall back with its notice and skip Ollama for a minute; a missing cloud model; the startup check refusing Ollama Cloud without a key and warning without a daily limit; the key in no log or message; `AI_DAILY_LIMIT_PER_USER` through the API per user (a JSON route) and per logged-out visitor (an upload), counted once per request |
 | Request validation | `validation.test.js` | Every field of every route that reads a body, sent as a number, a list, an object or `null` (a list of numbers for list fields, text for object fields), and every required field left out: always a `400` naming the field, never a `500`. Also a JSON list as the body, a repeated multipart field, and that well-formed requests still reach the controllers' own checks |
 | Design detection | `design-detection.test.js` | Reading an uploaded resume's design from fixture files with a known design (`fixtures/design/make-fixtures.mjs`): serif or sans, the accent colour, one or two columns, header alignment, section order and the user's own headings, bullets and a photo, in PDF and DOCX; a file whose design can't be read gives `null`, never an error |
 | Uploaded originals | `original-files.test.js` | An imported resume's original file: stored unchanged and private to its owner, shown and downloaded through `GET /resumes/:id/original`, the DOCX preview, the ATS check on the original, never carried into copies, deleted with its resume |

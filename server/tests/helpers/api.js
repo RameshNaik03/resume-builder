@@ -23,7 +23,10 @@ const REAL_SERVICE_KEYS = [
   "OLLAMA_MODEL",
   "OLLAMA_TIMEOUT_MS",
   "OLLAMA_NUM_CTX",
+  "OLLAMA_API_KEY",
+  "OLLAMA_CLOUD",
   "AI_IMPORT_TIMEOUT_MS",
+  "AI_DAILY_LIMIT_PER_USER",
 ];
 
 // Starts the real app (app.js) on a free port with a throwaway database.

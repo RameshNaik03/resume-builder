@@ -1,7 +1,7 @@
 // Checks the settings the server can't work without, before it starts. Without this, a missing
 // JWT_SECRET only shows up as a 500 on every login, and a missing CLIENT_URL as the browser
 // silently blocking every request (CORS).
-import { configuredProviders, unknownProviders } from "../services/ai/config.js";
+import { configuredProviders, dailyAILimit, ollamaSettings, unknownProviders } from "../services/ai/config.js";
 
 const REQUIRED = {
   MONGO_URI: "the MongoDB connection string",
@@ -21,6 +21,11 @@ export function findEnvProblems(env = process.env) {
       problems.push("JWT_SECRET is too weak for production: use at least 32 random characters (the README shows how to generate one)");
     }
   }
+  // Ollama Cloud only answers with a key (the message never includes a key)
+  const ollama = ollamaSettings(env);
+  if (configuredProviders(env).includes("ollama") && ollama.cloud && !ollama.apiKey) {
+    problems.push(`OLLAMA_API_KEY is missing: OLLAMA_URL (${ollama.url}) is Ollama Cloud, which needs an API key (create one at https://ollama.com/settings/keys)`);
+  }
   return problems;
 }
 
@@ -39,6 +44,9 @@ export function findEnvWarnings(env = process.env) {
   if (unknown.length) warnings.push(`AI_PROVIDERS names unknown providers (${unknown.join(", ")}): use "ollama", "anthropic", or "off"`);
   if (configuredProviders(env).includes("anthropic") && !env.ANTHROPIC_API_KEY?.trim()) {
     warnings.push("AI_PROVIDERS lists anthropic but ANTHROPIC_API_KEY is empty: Claude is skipped");
+  }
+  if (configuredProviders(env).includes("ollama") && ollamaSettings(env).cloud && !dailyAILimit(env)) {
+    warnings.push("Ollama Cloud is used without AI_DAILY_LIMIT_PER_USER: one visitor could use up the account's shared limit (e.g. set it to 10)");
   }
   return warnings;
 }

@@ -8,6 +8,7 @@ import atsRoutes from "./routes/atsRoutes.js";
 import jobRoutes from "./routes/jobRoutes.js";
 import coverLetterRoutes from "./routes/coverLetterRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
+import { aiRequestContext } from "./services/ai/usage.js";
 
 // The Express app: middleware and routes. server.js loads .env, connects to the database and
 // starts it; the tests import it directly (so they never read the real .env).
@@ -20,6 +21,7 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // Middleware
+app.use(aiRequestContext); // Lets the AI layer count requests per user (AI_DAILY_LIMIT_PER_USER)
 app.use(express.json()); // Parse JSON request bodies
 app.use(
   cors({

@@ -209,6 +209,8 @@ export async function startStack(t, name, { env = {}, production = false } = {})
       JWT_SECRET: "e2e-test-secret",
       ANTHROPIC_API_KEY: "",
       AI_PROVIDERS: "off", // Never the Ollama on this computer (server/.env may list it)
+      OLLAMA_API_KEY: "", // Nor Ollama Cloud
+      AI_DAILY_LIMIT_PER_USER: "",
       CLOUDINARY_CLOUD_NAME: "",
       CLOUDINARY_API_KEY: "",
       CLOUDINARY_API_SECRET: "",
