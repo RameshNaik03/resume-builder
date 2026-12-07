@@ -1,7 +1,7 @@
 // Browser test of the pages anyone can open: the landing page, the sign-in pages (sign up, log
 // in, forgot and reset password) and the 404.
-//   - landing: the headline, its two actions, the sections in order, the ATS checker link,
-//     and no motion at all when reduced motion is asked for (see landing.test.js for the rest)
+//   - landing: the headline, its two actions and the sections in order (see landing.test.js
+//     for the rest, including reduced motion)
 //   - sign-in pages: the wordmark above one card, inline errors on the fields (linked for
 //     screen readers), server errors in an alert, and the flows still work end to end
 //   - 404: a calm message and a link home
@@ -34,29 +34,14 @@ test("landing, sign-in pages and 404", async (t) => {
     assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
     const build = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
     assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume -> /register: ${build}`);
-    assert.equal(await page.$eval('main a[href="#sandbox"]', (a) => a.textContent.trim()), "Test it against a job");
-    assert.ok(await page.$('main a[href="/ats-checker"]'), "a link to the ATS checker");
+    assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check my resume");
     const headings = await page.$$eval("main h2", (elements) => elements.map((h2) => h2.textContent.trim()));
-    const order = ["Paste any job description", "Built for clarity, not keyword stuffing.", "Better wording. Never made‑up facts."].map((heading) => headings.indexOf(heading));
+    const order = ["ATS-friendly templates", "Honest job tailoring", "ATS checker", "Ready to build yours?"].map((heading) => headings.indexOf(heading));
     assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `sections in order: ${headings.join(" | ")}`);
     assert.match(await text("footer"), /ResumeCraft/);
     assert.equal(await page.$eval("header a", (a) => a.textContent.trim()), "ResumeCraft", "the AppShell's logo");
     // No real company names or ATS vendors in the samples: only the fictional ones
     assert.doesNotMatch(await text("main"), /Workday|Taleo|Greenhouse|Lever|iCIMS|Google|Stripe/);
-  });
-
-  await t.test("landing: nothing moves with reduced motion (only Rex loops without it)", async () => {
-    const loops = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations === Infinity)
-        .map((animation) => Boolean(animation.effect.target?.closest('[data-testid="rex"]')))
-    );
-    assert.ok(loops.length > 0 && loops.every(Boolean), `looping animations only in Rex: ${loops}`);
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-    await page.reload({ waitUntil: "networkidle0" });
-    assert.equal(await page.evaluate(() => document.getAnimations().length), 0, "no animation at all");
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   });
 
   await t.test("sign up: the wordmark above one card, inline errors, then the dashboard", async () => {
