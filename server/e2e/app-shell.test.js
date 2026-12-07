@@ -68,7 +68,7 @@ test("AppShell", async (t) => {
     await page.waitForFunction(() => location.pathname === "/" && !localStorage.getItem("token"), { timeout: 10000 });
   });
 
-  await t.test("logged in, the landing page stays at / with the account menu and 'Go to dashboard'", async () => {
+  await t.test("logged in, the landing page stays at / with the account menu, and 'Build my resume' goes to the dashboard", async () => {
     await logIn(page, token);
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     await sleep(500); // Long enough for any redirect to have happened
@@ -76,8 +76,8 @@ test("AppShell", async (t) => {
     assert.match(await page.$eval("h1", (h1) => h1.textContent), /A resume that's clear, honest and ready to send/);
     assert.ok(await page.$('header button[aria-label="Account menu"]'), "the account menu");
     assert.doesNotMatch(await bar(), /Log in|Sign up/);
-    const actions = await page.$$eval("main a", (links) => links.filter((a) => ["Go to dashboard", "Build my resume"].includes(a.textContent.trim())).map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
-    assert.ok(actions.length >= 1 && actions.every((action) => action === "Go to dashboard -> /dashboard"), actions.join(", "));
+    const actions = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
+    assert.ok(actions.length >= 1 && actions.every((href) => href === "/dashboard"), actions.join(", "));
     assert.equal(await page.$eval("header a", (a) => a.getAttribute("href")), "/dashboard", "the logo goes to the dashboard when logged in");
   });
 
@@ -105,7 +105,7 @@ test("AppShell", async (t) => {
 
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     await settle("/", onLanding);
-    await page.evaluate(() => [...document.querySelectorAll("main a")].find((a) => a.textContent.trim() === "Go to dashboard").click());
+    await page.evaluate(() => [...document.querySelectorAll("main a")].find((a) => a.textContent.trim() === "Build my resume").click());
     await settle("/dashboard", onDashboard);
     await page.$eval(`main a[href="/editor/${resumeId}"]`, (a) => a.click());
     await settle(`/editor/${resumeId}`, onEditor);
