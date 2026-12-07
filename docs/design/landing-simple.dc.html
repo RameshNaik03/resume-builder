@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ResumeCraft simple landing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f8f6f1}
+a{color:#2b4a6f}a:hover{color:#1d3450}
+@keyframes rc-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.rc-bob{animation:rc-bob 3s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.rc-bob{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; overflow-x: hidden; background: #f8f6f1; color: #1c1b19; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.55">
+
+<header style="max-width: 1160px; margin: 0 auto; padding: 22px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#" style="font-family: Newsreader, Georgia, serif; font-size: 24px; color: #1c1b19; text-decoration: none">ResumeCraft</a>
+<nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px">
+<a href="#" style="color: #625d55; text-decoration: none">Log in</a>
+<a href="#" style="background: #2b4a6f; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 500">Sign up</a>
+</nav>
+</header>
+
+<main style="max-width: 1160px; margin: 0 auto; padding: 48px 32px 96px; display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
+<section style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 500">
+<span style="background: #fbe3d3; color: #7a3a12; padding: 4px 12px; border-radius: 999px">Resume builder</span>
+<span style="background: #dcebdc; color: #2f5a35; padding: 4px 12px; border-radius: 999px">ATS checker</span>
+<span style="background: #dde7f4; color: #1f3f66; padding: 4px 12px; border-radius: 999px">Job tailoring</span>
+</div>
+<h1 style="margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 58px; line-height: 1.04">A resume that's <em style="color: #2b4a6f">clear, honest</em> and ready to send.</h1>
+<p style="margin: 0; font-size: 18px; color: #625d55; max-width: 440px">Build it in a clean template, check it against the job, and download a PDF that people and ATS software both read correctly.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#" style="background: #2b4a6f; color: #ffffff; text-decoration: none; padding: 13px 24px; border-radius: 8px; font-weight: 500">Build my resume</a>
+<a href="#" style="border: 1px solid #d9d3c7; background: #ffffff; color: #1c1b19; text-decoration: none; padding: 12px 23px; border-radius: 8px; font-weight: 500">Check my resume</a>
+</div>
+<p style="margin: 0; font-size: 14px; color: #625d55">Free to use. No credit card.</p>
+</section>
+
+<section aria-label="Sample resume" style="flex: 1 1 420px; min-width: 0; position: relative; display: flex; justify-content: center; padding: 24px 0">
+<div aria-hidden="true" style="position: absolute; top: 0; right: 4%; width: 240px; height: 240px; border-radius: 50%; background: #f6d9c4"></div>
+<div aria-hidden="true" style="position: absolute; bottom: 0; left: 2%; width: 160px; height: 160px; border-radius: 32px; background: #d6e6d3; transform: rotate(12deg)"></div>
+<div style="position: relative; width: 100%; max-width: 440px; background: #ffffff; border: 1px solid #e3ddd0; border-radius: 12px; box-shadow: 0 16px 40px rgba(28,27,25,0.12); padding: 32px 34px; font-size: 12px; line-height: 1.55">
+<p style="margin: 0; text-align: center; font-family: Newsreader, Georgia, serif; font-size: 28px">Your Name</p>
+<p style="margin: 2px 0 0; text-align: center; color: #625d55">Senior Frontend Engineer</p>
+<p style="margin: 4px 0 16px; text-align: center; color: #625d55; font-size: 11px">you@example.com · Your city · github.com/you</p>
+<p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; color: #2b4a6f; border-bottom: 1px solid #e6e1d7; padding-bottom: 3px">SUMMARY</p>
+<p style="margin: 0 0 14px">Frontend engineer with 7 years of experience building fast, accessible web products in React and TypeScript.</p>
+<p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; color: #2b4a6f; border-bottom: 1px solid #e6e1d7; padding-bottom: 3px">EXPERIENCE</p>
+<div style="display: flex; justify-content: space-between; gap: 8px"><strong>Senior Frontend Engineer · Ledgerly</strong><span style="color: #625d55">2022 – Present</span></div>
+<p style="margin: 2px 0 0">• Led a team of 5 rebuilding the payments dashboard</p>
+<p style="margin: 0 0 10px">• Cut page load time from 4.1s to 1.6s</p>
+<div style="display: flex; justify-content: space-between; gap: 8px"><strong>Frontend Engineer · Northwind Health</strong><span style="color: #625d55">2019 – 2022</span></div>
+<p style="margin: 2px 0 14px">• Grew self-service bookings from 20% to 65%</p>
+<p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; color: #2b4a6f; border-bottom: 1px solid #e6e1d7; padding-bottom: 3px">SKILLS</p>
+<p style="margin: 0">React, TypeScript, Next.js, GraphQL, Node.js, Accessibility</p>
+</div>
+</section>
+</main>
+
+<section style="max-width: 1160px; margin: 0 auto; padding: 0 32px 96px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px">
+<div style="background: #ffffff; border: 1px solid #e3ddd0; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: #fbe3d3; display: inline-flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7a3a12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"></rect><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="13" y2="16"></line></svg></span>
+<h2 style="margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 500; font-size: 22px">ATS-friendly templates</h2>
+<p style="margin: 0; color: #625d55">Clean layouts that applicant tracking systems read in the right order.</p>
+</div>
+<div style="background: #ffffff; border: 1px solid #e3ddd0; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: #dcebdc; display: inline-flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f5a35" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"></path><polyline points="9 12 11 14 15 10"></polyline></svg></span>
+<h2 style="margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 500; font-size: 22px">Honest job tailoring</h2>
+<p style="margin: 0; color: #625d55">Reorders and rewords your real experience for each job. Never invents anything.</p>
+</div>
+<div style="background: #ffffff; border: 1px solid #e3ddd0; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: #dde7f4; display: inline-flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f3f66" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line><polyline points="8 11 10 13 14 9"></polyline></svg></span>
+<h2 style="margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 500; font-size: 22px">ATS checker</h2>
+<p style="margin: 0; color: #625d55">See your score and exactly what to fix before you apply.</p>
+</div>
+</div>
+</section>
+
+<section style="max-width: 1160px; margin: 0 auto; padding: 0 32px 96px">
+<div style="background: #eef3ec; border: 1px solid #dbe5d8; border-radius: 20px; padding: 56px 32px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center">
+<h2 style="margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1.1">Ready to build yours?</h2>
+<p style="margin: 0; color: #625d55">It takes a few minutes, and it's free.</p>
+<a href="#" style="background: #2b4a6f; color: #ffffff; text-decoration: none; padding: 13px 26px; border-radius: 8px; font-weight: 500">Build my resume</a>
+</div>
+</section>
+
+<footer style="max-width: 1160px; margin: 0 auto; padding: 24px 32px 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 14px; color: #625d55; border-top: 1px solid #e6e1d7">
+<span style="font-family: Newsreader, Georgia, serif; font-size: 18px; color: #1c1b19">ResumeCraft</span>
+<span>Clear, honest resumes, ready to send.</span>
+</footer>
+
+<div style="position: fixed; right: 20px; bottom: 20px; z-index: 10; display: flex; align-items: flex-end; gap: 10px; max-width: calc(100vw - 40px)">
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="background: #ffffff; border: 1px solid #d9d3c7; border-radius: 14px; box-shadow: 0 10px 30px rgba(28,27,25,0.14); padding: 14px 16px; width: 240px; max-width: calc(100vw - 110px); display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px">Hi, I'm Rex! Want help building your resume?</p>
+<a href="#" style="align-self: flex-start; background: #2b4a6f; color: #ffffff; text-decoration: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 500">Build my resume</a>
+</div>
+</sc-if>
+<button type="button" onClick="{{ toggle }}" aria-label="{{ label }}" aria-expanded="{{ expanded }}" class="rc-bob" style="border: none; background: transparent; padding: 0; cursor: pointer; width: 60px; height: 70px; flex: none">
+<svg viewBox="0 0 76 88" width="60" height="70" aria-hidden="true">
+<line x1="38" y1="6" x2="38" y2="16" stroke="#2b4a6f" stroke-width="3" stroke-linecap="round"></line>
+<circle cx="38" cy="5" r="4" fill="#d9a441"></circle>
+<rect x="14" y="16" width="48" height="36" rx="12" fill="#2b4a6f"></rect>
+<rect x="20" y="23" width="36" height="20" rx="8" fill="#e8eef5"></rect>
+<circle cx="30" cy="33" r="3.5" fill="#1c1b19"></circle>
+<circle cx="46" cy="33" r="3.5" fill="#1c1b19"></circle>
+<path d="M32 39 Q38 43 44 39" stroke="#1c1b19" stroke-width="2" fill="none" stroke-linecap="round"></path>
+<rect x="22" y="55" width="32" height="24" rx="8" fill="#2b4a6f"></rect>
+<rect x="10" y="57" width="9" height="20" rx="4.5" fill="#2b4a6f"></rect>
+<rect x="57" y="57" width="9" height="20" rx="4.5" fill="#2b4a6f"></rect>
+</svg>
+</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: false };
+  }
+  renderVals() {
+    const open = this.state.open;
+    return {
+      open,
+      expanded: open ? 'true' : 'false',
+      label: open ? 'Hide Rex, the resume helper' : 'Ask Rex, the resume helper',
+      toggle: () => this.setState({ open: !open })
+    };
+  }
+}
+</script>
+</body>
+</html>

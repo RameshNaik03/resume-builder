@@ -45,8 +45,8 @@ export async function seedTour(api, token) {
     if (r.status >= 300) throw new Error(`${method} ${url} -> ${r.status}: ${r.body.message}`);
     return r.body;
   };
-  const resume = await must("POST", "/resumes", sample("classic-navy", "Priya Raman – Frontend"));
-  await must("POST", "/resumes", sample("sidebar-pro-navy", "Priya Raman – Sidebar"));
+  const resume = await must("POST", "/resumes", sample("classic-navy", "Alexander Reed – Frontend"));
+  await must("POST", "/resumes", sample("sidebar-pro-navy", "Alexander Reed – Sidebar"));
   const optimized = await must("POST", "/ats/optimize", { resumeId: resume._id, jobDescription: JOB });
   const { analysis } = await must("POST", "/jobs/analyze", { jobDescription: JOB });
   const tailored = await must("POST", "/jobs/tailor", { resumeId: resume._id, job: { description: JOB, analysis }, options: { maxBulletsPerJob: 4 } });
@@ -100,7 +100,7 @@ export function tourPages({ resumeId, reviewId, jobId, letterId, originalId }) {
       loggedIn: true,
       prepare: async (page) => {
         await clickText(page, "[role=tab]", "My resumes");
-        await clickText(page, "[role=radio]", "Priya Raman – Frontend");
+        await clickText(page, "[role=radio]", "Alexander Reed – Frontend");
         await page.$eval("button[type=submit]", (button) => button.click()); // (a tap can miss on the phone viewport)
         await page.waitForFunction(() => document.body.innerText.includes("What the ATS sees"), { timeout: 30000 });
       },

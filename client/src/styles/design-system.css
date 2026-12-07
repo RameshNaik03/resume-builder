@@ -27,6 +27,16 @@
   --ds-warning-soft: #f7eedb;
   --ds-danger: #a3392b;
   --ds-danger-soft: #f8e6e2;
+  /* Soft tints for the landing page's tags, feature icons, decorative shapes and the sage band, each with
+     the text colour that reads on it (5:1 or more). Not for status: use success/warning/danger */
+  --ds-peach: #fbe3d3;
+  --ds-peach-fg: #7a3a12;
+  --ds-sage: #dcebdc;
+  --ds-sage-fg: #2f5a35;
+  --ds-sage-wash: #eef3ec; /* A whole section's background */
+  --ds-sage-line: #d3e0cf;
+  --ds-sky: #dde7f4;
+  --ds-sky-fg: #1f3f66;
   --ds-elevation-soft: 0 1px 2px rgb(28 27 25 / 0.04), 0 1px 3px rgb(28 27 25 / 0.04);
   --ds-elevation-raised: 0 2px 4px rgb(28 27 25 / 0.04), 0 8px 24px -6px rgb(28 27 25 / 0.1);
   --ds-elevation-overlay: 0 4px 8px rgb(28 27 25 / 0.05), 0 24px 48px -12px rgb(28 27 25 / 0.22);
@@ -52,6 +62,14 @@
   --ds-warning-soft: #2f2616;
   --ds-danger: #ef9a8b;
   --ds-danger-soft: #34201c;
+  --ds-peach: #3a271c;
+  --ds-peach-fg: #f2bf9b;
+  --ds-sage: #1f2e22;
+  --ds-sage-fg: #a9d3b0;
+  --ds-sage-wash: #171d18;
+  --ds-sage-line: #27332a;
+  --ds-sky: #1c2735;
+  --ds-sky-fg: #adc6e6;
   --ds-elevation-soft: 0 1px 2px rgb(0 0 0 / 0.3);
   --ds-elevation-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -6px rgb(0 0 0 / 0.45);
   --ds-elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
@@ -77,6 +95,14 @@
   --color-warning-soft: var(--ds-warning-soft);
   --color-danger: var(--ds-danger);
   --color-danger-soft: var(--ds-danger-soft);
+  --color-peach: var(--ds-peach);
+  --color-peach-fg: var(--ds-peach-fg);
+  --color-sage: var(--ds-sage);
+  --color-sage-fg: var(--ds-sage-fg);
+  --color-sage-wash: var(--ds-sage-wash);
+  --color-sage-line: var(--ds-sage-line);
+  --color-sky: var(--ds-sky);
+  --color-sky-fg: var(--ds-sky-fg);
   --shadow-soft: var(--ds-elevation-soft);
   --shadow-raised: var(--ds-elevation-raised);
   --shadow-overlay: var(--ds-elevation-overlay);
@@ -89,9 +115,19 @@
   /* A sheet of A4 paper (resume thumbnails and previews): aspect-page */
   --aspect-page: 210 / 297;
 
-  /* The only motion: a gentle fade-in on load. Use it as motion-safe:animate-fade-in, so it's
-     skipped when the user asks for reduced motion */
+  /* Motion: a gentle fade-in on load, and Rex the landing page's helper bobbing.
+     Always use them as motion-safe:animate-*, so they're off when the user asks for reduced motion */
   --animate-fade-in: fade-in 0.7s ease-out both;
+  --animate-bob: bob 3s ease-in-out infinite;
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-4px);
+    }
+  }
   @keyframes fade-in {
     from {
       opacity: 0;

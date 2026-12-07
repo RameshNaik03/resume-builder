@@ -1,7 +1,7 @@
 // Browser test of the pages anyone can open: the landing page, the sign-in pages (sign up, log
 // in, forgot and reset password) and the 404.
-//   - landing: the headline, one primary action, the ATS checker link, real template
-//     thumbnails, and no motion at all when reduced motion is asked for
+//   - landing: the headline, its two actions and the sections in order (see landing.test.js
+//     for the rest, including reduced motion)
 //   - sign-in pages: the wordmark above one card, inline errors on the fields (linked for
 //     screen readers), server errors in an alert, and the flows still work end to end
 //   - 404: a calm message and a link home
@@ -27,26 +27,21 @@ test("landing, sign-in pages and 404", async (t) => {
       return { invalid: input?.getAttribute("aria-invalid") === "true", message: ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ") };
     }, label);
 
-  await t.test("landing: headline, one primary action, the ATS link and real thumbnails", async () => {
+  await t.test("landing: headline, the two actions, the sections in order, the ATS link", async () => {
     await logIn(page, null);
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     assert.match(await text("h1"), /A resume that's clear, honest and ready to send\./);
+    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
     const build = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
     assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume -> /register: ${build}`);
-    assert.ok(await page.$('main a[href="/ats-checker"]'), "a link to the ATS checker");
-    for (const heading of ["How it works", "What makes it different"]) assert.match(await text("main"), new RegExp(heading));
-    assert.equal(await page.$$eval("main figure > div > div", (sheets) => sheets.length), 3, "three template thumbnails");
+    assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check my resume");
+    const headings = await page.$$eval("main h2", (elements) => elements.map((h2) => h2.textContent.trim()));
+    const order = ["ATS-friendly templates", "Honest job tailoring", "ATS checker", "Ready to build yours?"].map((heading) => headings.indexOf(heading));
+    assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `sections in order: ${headings.join(" | ")}`);
     assert.match(await text("footer"), /ResumeCraft/);
     assert.equal(await page.$eval("header a", (a) => a.textContent.trim()), "ResumeCraft", "the AppShell's logo");
-  });
-
-  await t.test("landing: nothing moves with reduced motion (and nothing loops without it)", async () => {
-    const loops = await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations === Infinity).length);
-    assert.equal(loops, 0, "no looping animation");
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-    await page.reload({ waitUntil: "networkidle0" });
-    assert.equal(await page.evaluate(() => document.getAnimations().length), 0, "no animation at all");
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    // No real company names or ATS vendors in the samples: only the fictional ones
+    assert.doesNotMatch(await text("main"), /Workday|Taleo|Greenhouse|Lever|iCIMS|Google|Stripe/);
   });
 
   await t.test("sign up: the wordmark above one card, inline errors, then the dashboard", async () => {

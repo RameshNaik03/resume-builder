@@ -250,7 +250,7 @@ export default function DevStyleGuide() {
           <Section id="cards" title="Cards" description="Resume cards lead with the real first page. Cards that are links lift on hover.">
             <div className="grid gap-6 md:grid-cols-3">
               {[
-                ["classic-navy", "Priya Raman – Frontend", "Updated 3 minutes ago", <Badge key="b" tone="success">ATS 92</Badge>],
+                ["classic-navy", "Alexander Reed – Frontend", "Updated 3 minutes ago", <Badge key="b" tone="success">ATS 92</Badge>],
                 ["elegant-serif-forest", "Senior Frontend Engineer – Lumen Health", "Tailored yesterday", <Badge key="b" tone="accent">67% · Good fit</Badge>],
                 ["executive-burgundy", "Product resume", "Updated last week", null],
               ].map(([templateId, title, meta, badge]) => (
@@ -470,7 +470,7 @@ function FormsDemo() {
   return (
     <Card>
       <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-        <Field label="Full name">{(props) => <Input {...props} defaultValue="Priya Raman" />}</Field>
+        <Field label="Full name">{(props) => <Input {...props} defaultValue="Alexander Reed" />}</Field>
         <Field label="Email" help="We'll only use it to send your password reset link.">
           {(props) => <Input {...props} type="email" placeholder="you@example.com" />}
         </Field>
