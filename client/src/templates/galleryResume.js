@@ -14,13 +14,13 @@ const PHOTO_URL = `data:image/svg+xml;utf8,${encodeURIComponent(PHOTO_SVG)}`;
 const GALLERY_RESUME = {
   title: "Template gallery",
   personalInfo: {
-    fullName: "Priya Raman",
+    fullName: "Alexander Reed",
     headline: "Senior Frontend Engineer",
-    email: "priya.raman@example.com",
+    email: "alexander.reed@example.com",
     phone: "+1 415 555 0142",
     location: "San Francisco, CA",
-    linkedin: "linkedin.com/in/priyaraman",
-    github: "github.com/priyaraman",
+    linkedin: "linkedin.com/in/alexanderreed",
+    github: "github.com/alexanderreed",
     photoUrl: PHOTO_URL,
   },
   summary:
@@ -97,7 +97,7 @@ const GALLERY_RESUME = {
       _id: "gallery-proj-1",
       name: "Tidepool",
       description: "<p>Open-source React hook library for offline-first forms, with 1,200 GitHub stars.</p>",
-      link: "github.com/priyaraman/tidepool",
+      link: "github.com/alexanderreed/tidepool",
     },
     {
       _id: "gallery-proj-2",

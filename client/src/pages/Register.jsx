@@ -54,7 +54,7 @@ export default function Register() {
               {...props}
               type="text"
               autoComplete="name"
-              placeholder="Priya Raman"
+              placeholder="Alexander Reed"
               controlSize="lg"
               {...register("name", {
                 required: "Name is required",

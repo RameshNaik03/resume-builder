@@ -16,7 +16,7 @@ const VARS = foundationVars(
   { section: 24, heading: 8, item: 16, bullet: 4 }
 );
 
-// "Priya Raman" -> "PR"; "Madonna" -> "M"
+// "Alexander Reed" -> "AR"; "Madonna" -> "M"
 const initialsOf = (name) => {
   const words = name.split(/\s+/).filter(Boolean);
   return words.length > 1 ? words[0][0] + words.at(-1)[0] : (words[0]?.[0] ?? "");
