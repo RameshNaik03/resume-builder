@@ -145,20 +145,26 @@ test("Tailor to a job", async (t) => {
 
     // The evidence quote shows on keyboard focus and on hover. Waited for rather than read at once:
     // on a slow machine the report is still settling (the ring counting up, fonts), so a single
-    // hover can land before the chip has stopped moving.
+    // hover can land before the chip has stopped moving. Tailwind applies hover styles only in
+    // @media (hover: hover), which headless Chrome on a Linux CI runner may not match (no mouse):
+    // there only the focus path can be checked.
     const tooltip = () => page.$eval("#evidence-Kafka", (el) => ({ visible: getComputedStyle(el).display !== "none", text: el.innerText }));
     const tooltipShows = () => page.waitForFunction(() => getComputedStyle(document.getElementById("evidence-Kafka")).display !== "none", { timeout: 1000 }).then(() => true, () => false);
     await page.focus('[data-skill="Kafka"]');
     assert.ok(await tooltipShows(), `shown on focus: ${JSON.stringify(await tooltip())}`);
     assert.match((await tooltip()).text, /Moved 14 services to Kafka consumers/);
     await page.$eval('[data-skill="Kafka"]', (el) => el.blur());
-    let hovered = false;
-    for (let attempt = 0; attempt < 5 && !hovered; attempt++) {
-      await page.mouse.move(0, 0);
-      await page.hover('[data-skill="Kafka"]');
-      hovered = await tooltipShows();
+    const canHover = await page.evaluate(() => matchMedia("(hover: hover)").matches);
+    console.log(`evidence tooltip: this browser ${canHover ? "has" : "has no"} hover-capable pointer`);
+    if (canHover) {
+      let hovered = false;
+      for (let attempt = 0; attempt < 5 && !hovered; attempt++) {
+        await page.mouse.move(0, 0);
+        await page.hover('[data-skill="Kafka"]');
+        hovered = await tooltipShows();
+      }
+      assert.ok(hovered, `shown on hover: ${JSON.stringify(await tooltip())}`);
     }
-    assert.ok(hovered, `shown on hover: ${JSON.stringify(await tooltip())}`);
   });
 
   await t.test("I have this skill: Skills + an edited bullet, and the % goes up", async () => {
