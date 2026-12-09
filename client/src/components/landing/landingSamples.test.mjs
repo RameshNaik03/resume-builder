@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FICTIONAL_EMPLOYERS, SAMPLE_RESUME } from "./landingSamples.js";
+import { FICTIONAL_EMPLOYERS, SAMPLE_RESUME, STEPS, TEMPLATE_COUNT } from "./landingSamples.js";
+import { LAYOUTS } from "../../templates/registry.js";
 
 // The landing page's sample resume must be honest and fictional: the summary claims nothing the
 // resume doesn't show, and only the fictional employers are named.
@@ -43,6 +44,19 @@ test("only the fictional employers are named", () => {
     FICTIONAL_EMPLOYERS
   );
   assert.doesNotMatch(allText, /Google|Amazon|Meta|Microsoft|Apple|Stripe|Netflix|Workday|Taleo|Greenhouse|iCIMS/, "no real company or ATS vendor");
+});
+
+test("'How it works' gives the real number of templates", () => {
+  assert.equal(TEMPLATE_COUNT, LAYOUTS.length);
+  assert.equal(TEMPLATE_COUNT, 16, "the picker offers 16 templates (update the landing copy if this changes)");
+  assert.match(STEPS[0].text, new RegExp(`^Choose from ${LAYOUTS.length} clean templates`));
+});
+
+test("'How it works' has three steps in order", () => {
+  assert.deepEqual(
+    STEPS.map((step) => step.title),
+    ["Pick a template and add your details", "Paste the job and check your match", "Download and apply"]
+  );
 });
 
 test("the person is a placeholder, not a real name or address", () => {

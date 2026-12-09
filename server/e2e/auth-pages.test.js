@@ -36,7 +36,7 @@ test("landing, sign-in pages and 404", async (t) => {
     assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume -> /register: ${build}`);
     assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check my resume");
     const headings = await page.$$eval("main h2", (elements) => elements.map((h2) => h2.textContent.trim()));
-    const order = ["ATS-friendly templates", "Honest job tailoring", "ATS checker", "Ready to build yours?"].map((heading) => headings.indexOf(heading));
+    const order = ["How it works", "What it does", "Ready to build yours?"].map((heading) => headings.indexOf(heading));
     assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `sections in order: ${headings.join(" | ")}`);
     assert.match(await text("footer"), /ResumeCraft/);
     assert.equal(await page.$eval("header a", (a) => a.textContent.trim()), "ResumeCraft", "the AppShell's logo");

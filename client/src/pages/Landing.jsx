@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FileText, SearchCheck, ShieldCheck } from "lucide-react";
+import { FileText, MessageSquareText, SearchCheck, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
 import Button from "../components/ui/Button";
@@ -7,10 +7,12 @@ import { Alert } from "../components/ui/Display";
 import Wordmark from "../components/ui/Wordmark";
 import SampleResume from "../components/landing/SampleResume";
 import Rex from "../components/landing/Rex";
+import HowItWorks from "../components/landing/HowItWorks";
 
 // The home page, inside the AppShell (the shared top bar). Simple and static: the hero (the
-// pitch, two actions and a sample resume), three feature cards, a "Ready to build yours?" band,
-// the footer, and Rex the helper in the corner (closed at first). The sample resume's text is in
+// pitch, two actions and a sample resume), "How it works" (three steps), "What it does" (four
+// feature cards), a "Ready to build yours?" band, the footer, and Rex the helper in the corner
+// (closed at first). The sample resume's and the steps' text is in
 // components/landing/landingSamples.js. Nothing here calls the API or loads the template engine.
 
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-8";
@@ -24,6 +26,7 @@ const FEATURES = [
   { icon: FileText, title: "ATS-friendly templates", text: "Clean layouts that applicant tracking systems read in the right order.", tint: "bg-peach text-peach-fg" },
   { icon: ShieldCheck, title: "Honest job tailoring", text: "Reorders and rewords your real experience for each job. Never invents anything.", tint: "bg-sage text-sage-fg" },
   { icon: SearchCheck, title: "ATS checker", text: "See your score and exactly what to fix before you apply.", tint: "bg-sky text-sky-fg" },
+  { icon: MessageSquareText, title: "Cover letters", text: "Write a matching cover letter for each job from the same details.", tint: "bg-butter text-butter-fg" },
 ];
 
 export default function Landing() {
@@ -82,15 +85,24 @@ export default function Landing() {
         </section>
       </div>
 
+      {/* ---------- How it works ---------- */}
+      <HowItWorks className={`${SECTION} pb-20 lg:pb-24`} />
+
       {/* ---------- Features ---------- */}
-      <section aria-label="Features" className={`${SECTION} pb-20 lg:pb-24`}>
-        <ul className="grid gap-5 md:grid-cols-3">
+      <section aria-labelledby="what-it-does" className={`${SECTION} pb-20 lg:pb-24`}>
+        <div className="mb-10 flex flex-col items-center gap-3 text-center">
+          <h2 id="what-it-does" className="type-display text-balance text-fg">
+            What it does
+          </h2>
+          <p className="max-w-xl text-lg text-balance text-fg-muted">Everything you need to apply with confidence, in one place.</p>
+        </div>
+        <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ icon: Icon, title, text, tint }) => (
             <li key={title} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-7 shadow-soft">
               <span aria-hidden="true" className={`grid size-11 place-items-center rounded-xl ${tint}`}>
                 <Icon className="size-5.5" strokeWidth={1.8} />
               </span>
-              <h2 className="font-title text-2xl font-medium text-fg">{title}</h2>
+              <h3 className="font-title text-2xl font-medium text-fg">{title}</h3>
               <p className="type-body text-fg-muted">{text}</p>
             </li>
           ))}

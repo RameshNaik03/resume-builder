@@ -2,7 +2,10 @@
 //   - the hero: tags, headline, the two actions (Build my resume -> /register, Check my resume
 //     -> the ATS checker), "Free to use", one sample resume with decorative shapes hidden
 //     from screen readers
-//   - three feature cards (stacked on phones), the "Ready to build yours?" band, the footer
+//   - "How it works": three numbered steps (h3s in an ol), each with a drawing hidden from screen
+//     readers, between the hero and the features; 16 templates (the real count)
+//   - "What it does": four feature cards (four across on a desktop, stacked on phones), the
+//     "Ready to build yours?" band, the footer
 //   - Rex: closed at first; opening shows one message with Build my resume (aria-expanded
 //     follows); he bobs, but not with reduced motion
 //   - on a phone: no sideways scrolling and the cards stacked
@@ -33,9 +36,40 @@ test("landing page", async (t) => {
     assert.equal(await page.$$eval(':has(> article[aria-label="Sample resume"]) > [aria-hidden="true"]', (elements) => elements.length), 2, "two decorative shapes, hidden from screen readers");
   });
 
-  await t.test("three feature cards, the 'Ready to build yours?' band and the footer", async () => {
-    assert.deepEqual(await page.$$eval('section[aria-label="Features"] h2', (headings) => headings.map((h2) => h2.textContent)), ["ATS-friendly templates", "Honest job tailoring", "ATS checker"]);
-    assert.equal(await page.$$eval('section[aria-label="Features"] li > [aria-hidden="true"] svg', (icons) => icons.length), 3, "a decorative icon per card");
+  await t.test("'How it works': three numbered steps with decorative drawings, after the hero", async () => {
+    const section = 'section[aria-labelledby="how-it-works"]';
+    assert.equal(await text(`${section} h2`), "How it works");
+    assert.match(await text(section), /Three steps from a blank page to a resume you can send\./);
+    assert.deepEqual(await page.$$eval(`${section} ol > li h3`, (headings) => headings.map((h3) => h3.textContent)), [
+      "Pick a template and add your details",
+      "Paste the job and check your match",
+      "Download and apply",
+    ]);
+    assert.deepEqual(await page.$$eval(`${section} ol > li`, (steps) => steps.map((step) => step.innerText.match(/Step \d/i)?.[0].toLowerCase())), ["step 1", "step 2", "step 3"]);
+    assert.match(await text(section), /Choose from 16 clean templates/);
+    // Each drawing is hidden from screen readers, so its words aren't read out
+    assert.equal(await page.$$eval(`${section} ol > li > [aria-hidden="true"]`, (drawings) => drawings.length), 3, "a decorative drawing per step");
+    const label = await page.$eval(section, (element) => {
+      const visible = [...element.querySelectorAll("*")].filter((node) => !node.closest('[aria-hidden="true"]') && node.children.length === 0);
+      return visible.map((node) => node.textContent).join(" ");
+    });
+    assert.doesNotMatch(label, /ATS match|Docker|From your resume/, "the drawings' text is decoration only");
+    // Order on the page: hero, then How it works, then What it does
+    const order = await page.evaluate(() => ["h1", "#how-it-works", "#what-it-does", "#ready"].map((selector) => document.querySelector(selector).getBoundingClientRect().top));
+    assert.deepEqual([...order].sort((a, b) => a - b), order, `in order: ${order}`);
+    // Three across on a desktop
+    const tops = await page.$$eval(`${section} ol > li`, (steps) => steps.map((step) => Math.round(step.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 1, `side by side: ${tops}`);
+  });
+
+  await t.test("'What it does': four feature cards, the 'Ready to build yours?' band and the footer", async () => {
+    const features = 'section[aria-labelledby="what-it-does"]';
+    assert.equal(await text(`${features} h2`), "What it does");
+    assert.match(await text(features), /Everything you need to apply with confidence, in one place\./);
+    assert.deepEqual(await page.$$eval(`${features} li h3`, (headings) => headings.map((h3) => h3.textContent)), ["ATS-friendly templates", "Honest job tailoring", "ATS checker", "Cover letters"]);
+    assert.equal(await page.$$eval(`${features} li > [aria-hidden="true"] svg`, (icons) => icons.length), 4, "a decorative icon per card");
+    const tops = await page.$$eval(`${features} li`, (cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 1, `four across: ${tops}`);
     const band = await text('section[aria-labelledby="ready"]');
     assert.match(band, /Ready to build yours\?/);
     assert.equal(await page.$eval('section[aria-labelledby="ready"] a', (a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`), "Build my resume -> /register");
@@ -76,8 +110,16 @@ test("landing page", async (t) => {
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
-    const lefts = await page.$$eval('section[aria-label="Features"] li', (cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
-    assert.equal(new Set(lefts).size, 1, `stacked: ${lefts}`);
+    for (const list of ['section[aria-labelledby="how-it-works"] ol > li', 'section[aria-labelledby="what-it-does"] li']) {
+      const boxes = await page.$$eval(list, (cards) => cards.map((card) => card.getBoundingClientRect()).map(({ left, right }) => ({ left: Math.round(left), right: Math.round(right) })));
+      assert.equal(new Set(boxes.map((box) => box.left)).size, 1, `stacked: ${list}`);
+      assert.ok(boxes.every((box) => box.right <= 390), `fits the screen: ${list}`);
+    }
+    // The drawings fit inside their cards
+    const spill = await page.$$eval('section[aria-labelledby="how-it-works"] ol > li > [aria-hidden="true"]', (drawings) =>
+      drawings.filter((drawing) => drawing.scrollWidth > drawing.clientWidth || drawing.scrollHeight > drawing.clientHeight).length
+    );
+    assert.equal(spill, 0, "no drawing overflows its card");
     await page.click(rexButton);
     await page.waitForSelector("#rex-message");
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, "Rex's message fits too");
