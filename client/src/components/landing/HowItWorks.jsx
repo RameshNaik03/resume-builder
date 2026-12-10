@@ -1,9 +1,10 @@
 import { Check, CircleCheck, CircleHelp, Download } from "lucide-react";
 import { STEPS } from "./landingSamples";
+import SectionHeading from "./SectionHeading";
 
 // The landing page's "How it works": three step cards, each a tinted drawing on top (decoration
-// only, hidden from screen readers) and the step's text below. The drawings are plain divs, no
-// images. The text is in landingSamples.js.
+// only, hidden from screen readers), then the step's number in a circle and its text. The
+// drawings are plain divs, no images. The text is in landingSamples.js.
 
 // A few grey lines standing in for text on a page
 function Lines({ widths }) {
@@ -46,7 +47,7 @@ function CheckMatch() {
           <span>82%</span>
         </div>
         <div className="mt-1.5 h-1.5 rounded-full bg-surface-2">
-          <div className="h-full rounded-full bg-accent" style={{ width: "82%" }} />
+          <div className="h-full rounded-full bg-brand" style={{ width: "82%" }} />
         </div>
       </div>
       <div className={NOTE}>
@@ -79,41 +80,40 @@ function DownloadPdf() {
         <Lines widths={["w-full", "w-2/3"]} />
       </div>
       <div className="flex flex-col items-center gap-2">
-        <span className="grid size-14 place-items-center rounded-2xl bg-accent text-on-accent shadow-raised">
+        <span className="grid size-14 place-items-center rounded-2xl bg-brand-deep text-on-brand shadow-brand">
           <Download className="size-6" strokeWidth={2} />
         </span>
-        <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-sky-fg shadow-soft">PDF</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-tint-pink-fg shadow-soft">PDF</span>
       </div>
     </div>
   );
 }
 
 const ILLUSTRATIONS = {
-  build: { Drawing: PickTemplate, tint: "bg-peach" },
-  match: { Drawing: CheckMatch, tint: "bg-sage" },
-  download: { Drawing: DownloadPdf, tint: "bg-sky" },
+  build: { Drawing: PickTemplate, tint: "bg-tint-blue" },
+  match: { Drawing: CheckMatch, tint: "bg-tint-violet" },
+  download: { Drawing: DownloadPdf, tint: "bg-tint-pink" },
 };
 
 export default function HowItWorks({ className = "" }) {
   return (
     <section aria-labelledby="how-it-works" className={className}>
-      <div className="mb-10 flex flex-col items-center gap-3 text-center">
-        <h2 id="how-it-works" className="type-display text-balance text-fg">
-          How it works
-        </h2>
-        <p className="max-w-xl text-lg text-balance text-fg-muted">Three steps from a blank page to a resume you can send.</p>
-      </div>
-      <ol className="grid gap-5 md:grid-cols-3">
+      <SectionHeading id="how-it-works" label="How it works" title="How it works" subtitle="Three steps from a blank page to a resume you can send." />
+      <ol className="grid gap-6 md:grid-cols-3">
         {STEPS.map((step, index) => {
           const { Drawing, tint } = ILLUSTRATIONS[step.id];
           return (
-            <li key={step.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-soft">
-              <div aria-hidden="true" className={`flex h-56 items-center justify-center px-6 ${tint}`}>
+            <li key={step.id} className="flex flex-col overflow-hidden rounded-3xl bg-surface shadow-raised">
+              <div aria-hidden="true" className={`m-2 flex h-56 items-center justify-center rounded-2xl px-6 ${tint}`}>
                 <Drawing />
               </div>
-              <div className="flex flex-col gap-2 p-7">
-                <p className="type-eyebrow text-fg-muted uppercase">Step {index + 1}</p>
-                <h3 className="font-title text-2xl font-medium text-balance text-fg">{step.title}</h3>
+              <div className="flex flex-col gap-2.5 px-7 pt-5 pb-7">
+                {/* The number in a circle; screen readers hear "Step 1" */}
+                <p className="flex">
+                  <span className="sr-only">Step </span>
+                  <span className="grid size-9 place-items-center rounded-full bg-brand-deep-duo text-sm font-bold text-on-brand shadow-brand">{index + 1}</span>
+                </p>
+                <h3 className="text-xl font-bold tracking-heading text-balance text-fg">{step.title}</h3>
                 <p className="type-body text-fg-muted">{step.text}</p>
               </div>
             </li>

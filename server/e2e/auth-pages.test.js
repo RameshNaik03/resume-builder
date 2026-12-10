@@ -30,8 +30,8 @@ test("landing, sign-in pages and 404", async (t) => {
   await t.test("landing: headline, the two actions, the sections in order, the ATS link", async () => {
     await logIn(page, null);
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
-    assert.match(await text("h1"), /A resume that's clear, honest and ready to send\./);
-    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
+    assert.match(await text("h1"), /Build a resume that gets you the interview/);
+    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "the interview");
     const build = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
     assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume -> /register: ${build}`);
     assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check my resume");

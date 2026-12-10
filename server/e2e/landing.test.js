@@ -1,8 +1,8 @@
 // Browser test of the landing page:
-//   - the hero: tags, headline, the two actions (Build my resume -> /register, Check my resume
-//     -> the ATS checker), "Free to use", one sample resume with decorative shapes hidden
-//     from screen readers
-//   - "How it works": three numbered steps (h3s in an ol), each with a drawing hidden from screen
+//   - the hero: the badge, headline, the two actions (Build my resume -> /register, Check my
+//     resume -> the ATS checker), "Free to use", one sample resume; the glow and the match card
+//     beside the sample are hidden from screen readers
+//   - "How it works": three numbered steps (h3s in an ol, "Step 1"... for screen readers), each with a drawing hidden from screen
 //     readers, between the hero and the features; 16 templates (the real count)
 //   - "What it does": four feature cards (four across on a desktop, stacked on phones), the
 //     "Ready to build yours?" band, the footer
@@ -24,16 +24,20 @@ test("landing page", async (t) => {
   const text = (selector) => page.$eval(selector, (element) => element.innerText);
   const rexButton = '[data-testid="rex"] > button';
 
-  await t.test("the hero: tags, headline, two actions, the sample resume", async () => {
-    assert.deepEqual(await page.$$eval('ul[aria-label="What ResumeCraft does"] li', (items) => items.map((item) => item.textContent)), ["Resume builder", "ATS checker", "Job tailoring"]);
-    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
+  await t.test("the hero: badge, headline, two actions, the sample resume and its match card", async () => {
+    assert.match(await text("main"), /New · ATS checker and job tailoring/);
+    assert.equal(await page.$eval("h1", (h1) => h1.textContent), "Build a resume that gets you the interview");
+    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "the interview");
     const actions = await page.$$eval("main a", (links) => links.map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
     assert.ok(actions.includes("Build my resume -> /register"), actions.join(", "));
     assert.ok(actions.includes("Check my resume -> /ats-checker"), actions.join(", "));
-    assert.match(await text("main"), /Free to use\. No credit card\./);
+    assert.match(await text("main"), /Free to use · No credit card/);
     assert.equal((await page.$$('article[aria-label="Sample resume"]')).length, 1, "one sample resume");
     assert.match(await text('article[aria-label="Sample resume"]'), /Your Name[\s\S]*Ledgerly[\s\S]*Northwind Health/);
-    assert.equal(await page.$$eval(':has(> article[aria-label="Sample resume"]) > [aria-hidden="true"]', (elements) => elements.length), 2, "two decorative shapes, hidden from screen readers");
+    // The glow and the "ATS match" / "Keywords found" cards are decoration, hidden from screen readers
+    const hidden = await page.$$eval('main [aria-hidden="true"]', (elements) => elements.map((element) => element.textContent));
+    assert.ok(hidden.some((content) => /ATS match\s*82%[\s\S]*Keywords found[\s\S]*Docker\?/.test(content)), "the match card is decoration");
+    assert.ok(await page.$('main .hero-glow[aria-hidden="true"]'), "the glow is decoration");
   });
 
   await t.test("'How it works': three numbered steps with decorative drawings, after the hero", async () => {
@@ -45,7 +49,9 @@ test("landing page", async (t) => {
       "Paste the job and check your match",
       "Download and apply",
     ]);
-    assert.deepEqual(await page.$$eval(`${section} ol > li`, (steps) => steps.map((step) => step.innerText.match(/Step \d/i)?.[0].toLowerCase())), ["step 1", "step 2", "step 3"]);
+    // A number in a circle, read out as "Step 1"... (the word is for screen readers only)
+    assert.deepEqual(await page.$$eval(`${section} ol > li > :not([aria-hidden]) > p:first-child`, (numbers) => numbers.map((p) => p.textContent)), ["Step 1", "Step 2", "Step 3"]);
+    assert.deepEqual(await page.$$eval(`${section} ol > li .sr-only`, (words) => words.map((span) => span.textContent.trim())), ["Step", "Step", "Step"]);
     assert.match(await text(section), /Choose from 16 clean templates/);
     // Each drawing is hidden from screen readers, so its words aren't read out
     assert.equal(await page.$$eval(`${section} ol > li > [aria-hidden="true"]`, (drawings) => drawings.length), 3, "a decorative drawing per step");

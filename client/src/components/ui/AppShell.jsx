@@ -19,6 +19,8 @@ import Wordmark from "./Wordmark";
 //   Logged out: the wordmark, the dark mode toggle, Log in and Sign up.
 // The bar is 4rem tall and sticky; the editor's and cover letter's toolbars stick below it (top-16).
 // Pages set their own width with <Page> (components/ui/Page.jsx).
+// On the landing page ("/") the whole frame takes the landing's brighter look (the .fresh tokens
+// in styles/design-system.css): the gradient logo, and pill buttons Log in / Sign up free.
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/tailor", label: "Tailor to a job", icon: Target },
@@ -27,9 +29,10 @@ const NAV = [
 
 export default function AppShell() {
   const { pathname } = useLocation();
+  const landing = pathname === "/";
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-fg">
-      <TopBar />
+    <div className={`flex min-h-screen flex-col bg-canvas text-fg ${landing ? "fresh" : ""}`}>
+      <TopBar landing={landing} />
       <main className="flex-1">
         <ErrorBoundary key={pathname}>
           <Outlet />
@@ -39,7 +42,7 @@ export default function AppShell() {
   );
 }
 
-function TopBar() {
+function TopBar({ landing }) {
   const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const theme = useSyncExternalStore(subscribe, getTheme);
@@ -71,8 +74,8 @@ function TopBar() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-8">
-        <Wordmark to={user ? "/dashboard" : "/"} />
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-8">
+        <Wordmark to={user ? "/dashboard" : "/"} variant={landing ? "brand" : "quiet"} />
 
         {user && (
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -90,17 +93,24 @@ function TopBar() {
           </nav>
         )}
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Button variant="ghost" iconOnly icon={isDark ? Sun : Moon} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title={isDark ? "Light mode" : "Dark mode"} onClick={toggleTheme} />
           {user ? (
             <UserMenu user={user} onLogout={handleLogout} />
           ) : (
             <>
-              <Button as={Link} to="/login" variant="ghost">
+              <Button as={Link} to="/login" variant={landing ? "ghostPill" : "ghost"}>
                 Log in
               </Button>
-              <Button as={Link} to="/register" variant="primary">
-                Sign up
+              <Button as={Link} to="/register" variant={landing ? "brand" : "primary"}>
+                {/* "free" only where there's room (the whole label stays in the link's text) */}
+                {landing ? (
+                  <span>
+                    Sign up<span className="max-sm:sr-only"> free</span>
+                  </span>
+                ) : (
+                  "Sign up"
+                )}
               </Button>
             </>
           )}
