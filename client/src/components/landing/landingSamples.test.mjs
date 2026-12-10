@@ -1,65 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FICTIONAL_EMPLOYERS, SAMPLE_RESUME, STEPS, TEMPLATE_COUNT } from "./landingSamples.js";
+import fs from "node:fs";
+import { AUTHOR, FACTS, HERO_IMAGE, PALETTE_COUNT, STEPS, TEMPLATE_COUNT } from "./landingSamples.js";
 import { LAYOUTS } from "../../templates/registry.js";
+import { PALETTES } from "../../templates/foundation/tokens.js";
 
-// The landing page's sample resume must be honest and fictional: the summary claims nothing the
-// resume doesn't show, and only the fictional employers are named.
+// The landing page's facts must match the app: the numbers come from the template registry, and
+// every screenshot it shows exists, has its size and alt text.
 
-const allText = [
-  SAMPLE_RESUME.name,
-  SAMPLE_RESUME.headline,
-  SAMPLE_RESUME.contact,
-  SAMPLE_RESUME.summary,
-  ...SAMPLE_RESUME.jobs.flatMap((job) => [job.title, job.company, job.dates, ...job.bullets]),
-  ...SAMPLE_RESUME.skills,
-].join("\n");
-
-// Skills the summary could claim, and the words that mean them
-const SKILL_TERMS = {
-  React: ["react"],
-  TypeScript: ["typescript"],
-  "Next.js": ["next.js"],
-  GraphQL: ["graphql"],
-  "Node.js": ["node.js"],
-  Accessibility: ["accessible", "accessibility"],
-  Docker: ["docker"],
-  Kubernetes: ["kubernetes"],
-  Python: ["python"],
-  AWS: ["aws"],
-  Figma: ["figma"],
-  PostgreSQL: ["postgresql", "postgres"],
-};
-const mentions = (text, terms) => terms.some((term) => new RegExp(`(?<![\\w])${term.replace(/[.]/g, "\\.")}(?![\\w])`, "i").test(text));
-
-test("the summary claims only skills the resume lists", () => {
-  for (const [skill, terms] of Object.entries(SKILL_TERMS)) {
-    if (mentions(SAMPLE_RESUME.summary, terms)) assert.ok(SAMPLE_RESUME.skills.includes(skill), `the summary claims ${skill}, which isn't in Skills`);
-  }
-});
-
-test("only the fictional employers are named", () => {
-  assert.deepEqual(
-    SAMPLE_RESUME.jobs.map((job) => job.company),
-    FICTIONAL_EMPLOYERS
-  );
-  assert.doesNotMatch(allText, /Google|Amazon|Meta|Microsoft|Apple|Stripe|Netflix|Workday|Taleo|Greenhouse|iCIMS/, "no real company or ATS vendor");
-});
-
-test("'How it works' gives the real number of templates", () => {
+test("the numbers are the template picker's", () => {
   assert.equal(TEMPLATE_COUNT, LAYOUTS.length);
-  assert.equal(TEMPLATE_COUNT, 16, "the picker offers 16 templates (update the landing copy if this changes)");
-  assert.match(STEPS[0].text, new RegExp(`^Choose from ${LAYOUTS.length} clean templates`));
+  assert.equal(PALETTE_COUNT, PALETTES.length);
+  for (const layout of LAYOUTS) assert.equal(layout.templates.length, PALETTE_COUNT, `${layout.id} comes in every palette`);
+  assert.equal(FACTS[0], `${LAYOUTS.length} layouts × ${PALETTES.length} colour palettes`);
+  assert.match(STEPS[0].text, new RegExp(`^Choose from ${LAYOUTS.length} clean layouts, each in ${PALETTES.length} colour palettes`));
 });
 
 test("'How it works' has three steps in order", () => {
   assert.deepEqual(
     STEPS.map((step) => step.title),
-    ["Pick a template and add your details", "Paste the job and check your match", "Download and apply"]
+    ["Pick a template and fill in your details", "Paste the job and check your match", "Download the PDF and apply"]
   );
 });
 
-test("the person is a placeholder, not a real name or address", () => {
-  assert.equal(SAMPLE_RESUME.name, "Your Name");
-  assert.match(SAMPLE_RESUME.contact, /you@example\.com/);
+test("every screenshot exists, with its size and alt text", () => {
+  for (const image of [HERO_IMAGE, ...STEPS.map((step) => step.image)]) {
+    const file = new URL(`../../../public${image.src}`, import.meta.url);
+    assert.ok(fs.existsSync(file), `${image.src} exists`);
+    const bytes = fs.readFileSync(file);
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP", `${image.src} is WebP`);
+    // VP8X header: canvas width and height minus one, 24 bits each
+    assert.equal(bytes.toString("ascii", 12, 16), "VP8X");
+    assert.deepEqual([1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)], [image.width, image.height], `${image.src} size`);
+    assert.ok(image.width <= 1200, `${image.src} is at most 1200px wide`);
+    assert.ok(image.alt.length > 30, `${image.src} has a descriptive alt text`);
+  }
+});
+
+test("the author's text and links", () => {
+  assert.equal(AUTHOR.paragraphs.length, 2);
+  for (const paragraph of AUTHOR.paragraphs) assert.doesNotMatch(paragraph, /PASTE|TODO|</, "no placeholder left");
+  assert.deepEqual(
+    AUTHOR.links.map((link) => link.href),
+    ["https://github.com/RameshNaik03", "https://linkedin.com/in/ramesh-naik-142946280", "https://github.com/RameshNaik03/resume-builder"]
+  );
 });

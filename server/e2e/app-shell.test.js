@@ -21,7 +21,7 @@ test("AppShell", async (t) => {
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     const text = await bar();
     assert.match(text, /Log in/);
-    assert.match(text, /Sign up free/);
+    assert.match(text, /Sign up/);
     assert.doesNotMatch(text, /Dashboard/);
   });
 
@@ -68,15 +68,15 @@ test("AppShell", async (t) => {
     await page.waitForFunction(() => location.pathname === "/" && !localStorage.getItem("token"), { timeout: 10000 });
   });
 
-  await t.test("logged in, the landing page stays at / with the account menu, and 'Build my resume' goes to the dashboard", async () => {
+  await t.test("logged in, the landing page stays at / with the account menu, and 'Build my resume, it's free' goes to the dashboard", async () => {
     await logIn(page, token);
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     await sleep(500); // Long enough for any redirect to have happened
     assert.equal(await page.evaluate(() => location.pathname), "/", "no redirect to the dashboard");
-    assert.match(await page.$eval("h1", (h1) => h1.textContent), /Build a resume that gets you the interview/);
+    assert.match(await page.$eval("h1", (h1) => h1.textContent), /Write your resume once/);
     assert.ok(await page.$('header button[aria-label="Account menu"]'), "the account menu");
     assert.doesNotMatch(await bar(), /Log in|Sign up/);
-    const actions = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
+    const actions = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume, it's free").map((a) => a.getAttribute("href")));
     assert.ok(actions.length >= 1 && actions.every((href) => href === "/dashboard"), actions.join(", "));
     assert.equal(await page.$eval("header a", (a) => a.getAttribute("href")), "/dashboard", "the logo goes to the dashboard when logged in");
   });
@@ -85,7 +85,7 @@ test("AppShell", async (t) => {
     await page.goto(`${APP}/dashboard`, { waitUntil: "networkidle0" });
     await page.click('button[aria-label="Account menu"]');
     await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === "Home").click());
-    await page.waitForFunction(() => location.pathname === "/" && document.querySelector("h1")?.textContent.includes("Build a resume that gets you"));
+    await page.waitForFunction(() => location.pathname === "/" && document.querySelector("h1")?.textContent.includes("Write your resume once"));
     await page.click("header a"); // The logo
     await page.waitForFunction(() => document.querySelector('nav[aria-label="Main"] a[aria-current="page"]')?.textContent === "Dashboard");
   });
@@ -99,13 +99,13 @@ test("AppShell", async (t) => {
       await sleep(600);
       assert.equal(await path(), pathname);
     };
-    const onLanding = () => document.querySelector("h1")?.textContent.includes("Build a resume that gets you");
+    const onLanding = () => document.querySelector("h1")?.textContent.includes("Write your resume once");
     const onDashboard = () => document.querySelector('nav[aria-label="Main"] a[aria-current="page"]')?.textContent === "Dashboard";
     const onEditor = () => location.pathname.startsWith("/editor/") && Boolean(document.querySelector("div.invisible > div"));
 
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
     await settle("/", onLanding);
-    await page.evaluate(() => [...document.querySelectorAll("main a")].find((a) => a.textContent.trim() === "Build my resume").click());
+    await page.evaluate(() => [...document.querySelectorAll("main a")].find((a) => a.textContent.trim() === "Build my resume, it's free").click());
     await settle("/dashboard", onDashboard);
     await page.$eval(`main a[href="/editor/${resumeId}"]`, (a) => a.click());
     await settle(`/editor/${resumeId}`, onEditor);

@@ -3,9 +3,8 @@ import { Loader2 } from "lucide-react";
 // The "quiet professional" button.
 //   variant - "primary" (one per view: the main action), "secondary", "ghost" (toolbars), "ghostDanger"
 //             (a quiet remove icon in a list row),
-//             "danger" (destructive, after a confirmation), "link" (inline text action);
-//             the landing page's pills: "brand" (gradient, its primary), "soft" (its secondary),
-//             "ghostPill" and "onBrand" (white, on the gradient band)
+//             "danger" (destructive, after a confirmation), "link" (inline text action),
+//             "solid" (the landing page's primary: bolder, 10px corners)
 //   size    - "sm" (32px: cards, toolbars), "md" (36px: default), "lg" (44px: page actions)
 //   icon    - a lucide icon component shown before the label; iconOnly needs an aria-label
 //   loading - shows a spinner and disables the button
@@ -19,10 +18,7 @@ const VARIANTS = {
   ghostDanger: "rounded-lg text-fg-muted hover:bg-danger-soft hover:text-danger", // A quiet remove / delete icon in a row
   danger: "rounded-lg border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
   link: "rounded-sm text-accent underline-offset-4 hover:underline [&_svg]:size-4",
-  brand: "rounded-full bg-brand-deep-duo font-semibold text-on-brand shadow-brand hover:brightness-110",
-  soft: "rounded-full bg-soft font-semibold text-fg hover:bg-soft-hover",
-  ghostPill: "rounded-full font-semibold text-fg-muted hover:bg-soft hover:text-fg",
-  onBrand: "rounded-full bg-on-brand font-semibold text-brand-deep-violet shadow-raised hover:brightness-95",
+  solid: "rounded-control bg-accent font-bold text-on-accent shadow-soft hover:bg-accent-strong",
 };
 const SIZES = {
   sm: "h-8 px-3 text-[0.8125rem] [&_svg]:size-3.5",

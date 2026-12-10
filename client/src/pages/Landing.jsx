@@ -1,63 +1,22 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FileText, MessageSquareText, SearchCheck, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
 import Button from "../components/ui/Button";
 import { Alert } from "../components/ui/Display";
-import Wordmark from "../components/ui/Wordmark";
-import SampleResume from "../components/landing/SampleResume";
-import Rex from "../components/landing/Rex";
 import HowItWorks from "../components/landing/HowItWorks";
-import SectionHeading from "../components/landing/SectionHeading";
+import { BrowserFrame, HandNote, HandUnderline } from "../components/landing/Drawn";
+import { AUTHOR, FACTS, HERO_IMAGE } from "../components/landing/landingSamples";
 
-// The home page, inside the AppShell (the shared top bar), which gives it the brighter .fresh
-// look (styles/design-system.css). Simple and static: the hero (a badge, the pitch, two actions,
-// then the sample resume in a gradient frame beside an ATS match card), "How it works" (three
-// steps), "What it does" (four feature cards), the gradient "Ready to build yours?" band, the
-// footer, and Rex the helper in the corner (closed at first). The sample resume's and the steps'
-// text is in components/landing/landingSamples.js. Nothing here calls the API or loads the
-// template engine.
+// The home page, inside the AppShell (the shared top bar), which gives it the "human" look
+// (.human in styles/design-system.css): white, DM Sans, one solid blue. Static, no API calls:
+//   the hero (the pitch and a real screenshot of the editor), a strip of facts, "How it works"
+//   (three steps with screenshots), "Why I built this", a closing row and the footer.
+// The text that depends on the app (numbers, steps, screenshots) is in
+// components/landing/landingSamples.js; the screenshots are in client/public/landing.
 
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-8";
-
-const FEATURES = [
-  { icon: FileText, title: "ATS-friendly templates", text: "Clean layouts that applicant tracking systems read in the right order.", tint: "bg-tint-blue text-tint-blue-fg" },
-  { icon: ShieldCheck, title: "Honest job tailoring", text: "Reorders and rewords your real experience for each job. Never invents anything.", tint: "bg-tint-violet text-tint-violet-fg" },
-  { icon: SearchCheck, title: "ATS checker", text: "See your score and exactly what to fix before you apply.", tint: "bg-tint-pink text-tint-pink-fg" },
-  { icon: MessageSquareText, title: "Cover letters", text: "Write a matching cover letter for each job from the same details.", tint: "bg-tint-mint text-tint-mint-fg" },
-];
-
-// The keywords in the hero's side card: found in the sample, and one the job asks for that it lacks
-const KEYWORDS = ["React", "TypeScript", "Node.js"];
-
-// Beside the sample resume: what checking it against a job shows (decoration, hidden from
-// screen readers like the steps' drawings)
-function MatchPreview() {
-  return (
-    <div aria-hidden="true" className="flex w-full max-w-md flex-col gap-4 sm:flex-row lg:w-60 lg:flex-col">
-      <div className="flex-1 rounded-2xl border border-line bg-surface p-5 shadow-raised">
-        <div className="flex items-baseline justify-between">
-          <span className="type-label text-fg-muted">ATS match</span>
-          <span className="text-2xl font-bold tracking-heading text-fg">82%</span>
-        </div>
-        <div className="mt-3 h-2 rounded-full bg-surface-2">
-          <div className="h-full w-4/5 rounded-full bg-brand" />
-        </div>
-      </div>
-      <div className="flex-1 rounded-2xl border border-line bg-surface p-5 shadow-raised">
-        <p className="type-label text-fg-muted">Keywords found</p>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {KEYWORDS.map((keyword) => (
-            <li key={keyword} className="rounded-full bg-tint-blue px-2.5 py-1 text-xs font-semibold text-tint-blue-fg">
-              {keyword}
-            </li>
-          ))}
-          <li className="rounded-full border border-dashed border-line-strong px-2.5 py-1 text-xs font-semibold text-fg-muted">Docker?</li>
-        </ul>
-      </div>
-    </div>
-  );
-}
+const YEAR = new Date().getFullYear(); // The footer's ©
+const TEXT_LINK = "rounded-sm font-bold text-fg underline decoration-2 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 export default function Landing() {
   usePageTitle("Clear, honest resumes");
@@ -79,86 +38,101 @@ export default function Landing() {
       )}
 
       {/* ---------- Hero ---------- */}
-      <div className="relative overflow-x-clip">
-        {/* The soft glow behind the hero (decoration only) */}
-        <div aria-hidden="true" className="hero-glow pointer-events-none absolute inset-x-0 top-0 h-160" />
-        <section className={`${SECTION} relative flex flex-col items-center gap-14 pt-14 pb-20 sm:pt-20 lg:pb-24`}>
-          <div className="flex flex-col items-center gap-6 text-center motion-safe:animate-fade-in">
-            <p className="rounded-full border border-line bg-surface px-3.5 py-1.5 type-small font-medium text-fg-muted shadow-soft">
-              <span className="font-bold text-brand-ink">New</span> · ATS checker and job tailoring
-            </p>
-            <h1 className="type-landing-hero max-w-4xl text-balance text-fg">
-              Build a resume that gets you <em className="text-gradient-brand not-italic">the interview</em>
+      <div className="overflow-x-clip">
+        <section className={`${SECTION} grid items-center gap-12 pt-12 pb-16 sm:pt-16 lg:grid-cols-2 lg:gap-14 lg:pt-20 lg:pb-24`}>
+          <div className="flex flex-col gap-6">
+            <p className="type-label font-medium text-accent">Free resume builder · ATS checker · job tailoring</p>
+            <h1 className="type-human-hero text-balance text-fg">
+              Write your resume once. Tailor it for every job,{" "}
+              <span className="relative inline-block whitespace-nowrap">
+                honestly.
+                <HandUnderline />
+              </span>
             </h1>
-            <p className="max-w-xl text-lg leading-relaxed text-balance text-fg-muted">
-              Build it in a clean template, check it against the job, and download a PDF that people and ATS software both read correctly.
+            <p className="max-w-xl text-lg leading-relaxed text-fg-muted">
+              Pick a template, paste a job description, and see exactly which keywords you're missing. ResumeCraft never adds a skill you don't have.
             </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button as={Link} to={buildPath} variant="brand" size="lg">
-                Build my resume
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-4 pt-1">
+              <Button as={Link} to={buildPath} variant="solid" size="lg">
+                Build my resume, it's free
               </Button>
-              <Button as={Link} to="/ats-checker" variant="soft" size="lg">
-                Check my resume
-              </Button>
+              <Link to="/ats-checker" className={TEXT_LINK}>
+                Check an existing resume <span aria-hidden="true">→</span>
+              </Link>
             </div>
-            <p className="type-small text-fg-muted">Free to use · No credit card</p>
           </div>
 
-          <div className="flex w-full flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-center lg:gap-8">
-            {/* A thin gradient border around the sample */}
-            <div className="w-full max-w-xl rounded-3xl bg-brand p-px shadow-raised">
-              <div className="flex justify-center rounded-3xl bg-wash p-4 sm:p-8">
-                <SampleResume />
-              </div>
-            </div>
-            <MatchPreview />
-          </div>
+          <figure className="flex flex-col">
+            <BrowserFrame url="/editor" className="rotate-1">
+              <img src={HERO_IMAGE.src} width={HERO_IMAGE.width} height={HERO_IMAGE.height} alt={HERO_IMAGE.alt} fetchPriority="high" className="block h-auto w-full" />
+            </BrowserFrame>
+            <HandNote className="mt-2 mr-6 self-end">live preview as you type</HandNote>
+          </figure>
         </section>
       </div>
 
-      {/* ---------- How it works ---------- */}
-      <div className="bg-wash">
-        <HowItWorks className={`${SECTION} py-20 lg:py-24`} />
-      </div>
-
-      {/* ---------- Features ---------- */}
-      <section aria-labelledby="what-it-does" className={`${SECTION} py-20 lg:py-24`}>
-        <SectionHeading id="what-it-does" label="What it does" title="What it does" subtitle="Everything you need to apply with confidence, in one place." />
-        <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map(({ icon: Icon, title, text, tint }) => (
-            <li key={title} className="flex flex-col gap-2.5 rounded-feature border border-line bg-surface p-7">
-              <span aria-hidden="true" className={`mb-1 grid size-12 place-items-center rounded-2xl ${tint}`}>
-                <Icon className="size-5.5" strokeWidth={1.9} />
-              </span>
-              <h3 className="text-xl font-bold tracking-heading text-fg">{title}</h3>
-              <p className="type-body text-fg-muted">{text}</p>
+      {/* ---------- Facts ---------- */}
+      <div className="border-y border-line bg-wash">
+        <ul aria-label="ResumeCraft in short" className={`${SECTION} grid grid-cols-1 gap-x-8 gap-y-4 py-7 sm:grid-cols-2 lg:grid-cols-4`}>
+          {FACTS.map((fact) => (
+            <li key={fact} className="flex items-center gap-2.5 type-label text-fg">
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />
+              {fact}
             </li>
           ))}
         </ul>
+      </div>
+
+      {/* ---------- How it works ---------- */}
+      <HowItWorks className={`${SECTION} py-20 lg:py-28`} />
+
+      {/* ---------- Why I built this ---------- */}
+      <section id="why" aria-labelledby="why-heading" className={`${SECTION} scroll-mt-20 pb-20 lg:pb-28`}>
+        <div className="flex flex-col gap-6 rounded-2xl border border-l-4 border-line border-l-accent bg-surface p-6 sm:flex-row sm:p-10">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-accent-soft text-lg font-bold text-accent">
+            {AUTHOR.initials}
+          </span>
+          <div className="flex max-w-2xl flex-col gap-4">
+            <h2 id="why-heading" className="type-human-display text-fg">
+              Why I built this
+            </h2>
+            {AUTHOR.paragraphs.map((paragraph) => (
+              <p key={paragraph} className="text-lg leading-relaxed text-fg-muted">
+                {paragraph}
+              </p>
+            ))}
+            <ul aria-label="Find me online" className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
+              {AUTHOR.links.map(({ label, href }) => (
+                <li key={href}>
+                  <a href={href} className={TEXT_LINK}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </section>
 
-      {/* ---------- Call to action ---------- */}
-      <section aria-labelledby="ready" className={`${SECTION} pb-20 lg:pb-24`}>
-        <div className="focus-ring-on-brand flex flex-col items-center gap-4 rounded-3xl bg-brand-deep px-6 py-14 text-center text-on-brand shadow-brand sm:py-16">
-          <h2 id="ready" className="type-landing-display text-balance">
-            Ready to build yours?
+      {/* ---------- Closing row ---------- */}
+      <section aria-labelledby="next-application" className={`${SECTION} pb-20 lg:pb-24`}>
+        <div className="flex flex-col gap-6 border-t-4 border-fg pt-10 sm:flex-row sm:items-center sm:justify-between">
+          <h2 id="next-application" className="type-human-display text-balance text-fg">
+            Your next application starts here.
           </h2>
-          <p className="text-lg">It takes a few minutes, and it's free.</p>
-          <Button as={Link} to={buildPath} variant="onBrand" size="lg" className="mt-2">
-            Build my resume
+          <Button as={Link} to={buildPath} variant="solid" size="lg" className="self-start sm:self-auto">
+            Build my resume, it's free
           </Button>
         </div>
       </section>
 
       {/* ---------- Footer ---------- */}
       <footer className={SECTION}>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-6 pb-28 sm:pb-10">
-          <Wordmark variant="brand" />
+        <div className="flex flex-col gap-2 border-t border-line pt-6 pb-10 sm:flex-row sm:items-baseline sm:justify-between">
+          <p className="type-small text-fg-muted">© {YEAR} ResumeCraft · made in Berlin by Ramesh Naik Pathlavath</p>
           <p className="type-small text-fg-muted">Clear, honest resumes, ready to send.</p>
         </div>
       </footer>
-
-      <Rex buildPath={buildPath} />
     </>
   );
 }
