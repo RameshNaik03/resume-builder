@@ -1,14 +1,14 @@
 // Browser test of the landing page:
-//   - the hero: tags, headline, the two actions (Build my resume -> /register, Check my resume
-//     -> the ATS checker), "Free to use", one sample resume with decorative shapes hidden
-//     from screen readers
-//   - "How it works": three numbered steps (h3s in an ol), each with a drawing hidden from screen
-//     readers, between the hero and the features; 16 templates (the real count)
-//   - "What it does": four feature cards (four across on a desktop, stacked on phones), the
-//     "Ready to build yours?" band, the footer
-//   - Rex: closed at first; opening shows one message with Build my resume (aria-expanded
-//     follows); he bobs, but not with reduced motion
-//   - on a phone: no sideways scrolling and the cards stacked
+//   - the header: the two-tone wordmark, links to "How it works" and "Why I built it" (they jump
+//     to the sections), Log in and Sign up
+//   - the hero: the headline, the two actions (Build my resume, it's free -> /register, Check an
+//     existing resume -> the ATS checker) and the editor screenshot (loaded at once, the others
+//     lazily), with a handwritten note
+//   - the fact strip, with the template picker's real numbers
+//   - "How it works": three numbered steps (h3s in an ol), each with a screenshot and alt text,
+//     alternating sides on a desktop
+//   - "Why I built this" with its links, the closing row and the footer; no Rex any more
+//   - on a phone: no sideways scrolling, every row stacked, text before its screenshot
 //
 // Run: node --test e2e/landing.test.js (in server/; part of npm run test:e2e)
 import { test } from "node:test";
@@ -22,106 +22,99 @@ test("landing page", async (t) => {
   await logIn(page, null);
   await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
   const text = (selector) => page.$eval(selector, (element) => element.innerText);
-  const rexButton = '[data-testid="rex"] > button';
+  const links = (selector) => page.$$eval(selector, (elements) => elements.map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
 
-  await t.test("the hero: tags, headline, two actions, the sample resume", async () => {
-    assert.deepEqual(await page.$$eval('ul[aria-label="What ResumeCraft does"] li', (items) => items.map((item) => item.textContent)), ["Resume builder", "ATS checker", "Job tailoring"]);
-    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
-    const actions = await page.$$eval("main a", (links) => links.map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
-    assert.ok(actions.includes("Build my resume -> /register"), actions.join(", "));
-    assert.ok(actions.includes("Check my resume -> /ats-checker"), actions.join(", "));
-    assert.match(await text("main"), /Free to use\. No credit card\./);
-    assert.equal((await page.$$('article[aria-label="Sample resume"]')).length, 1, "one sample resume");
-    assert.match(await text('article[aria-label="Sample resume"]'), /Your Name[\s\S]*Ledgerly[\s\S]*Northwind Health/);
-    assert.equal(await page.$$eval(':has(> article[aria-label="Sample resume"]) > [aria-hidden="true"]', (elements) => elements.length), 2, "two decorative shapes, hidden from screen readers");
-  });
-
-  await t.test("'How it works': three numbered steps with decorative drawings, after the hero", async () => {
-    const section = 'section[aria-labelledby="how-it-works"]';
-    assert.equal(await text(`${section} h2`), "How it works");
-    assert.match(await text(section), /Three steps from a blank page to a resume you can send\./);
-    assert.deepEqual(await page.$$eval(`${section} ol > li h3`, (headings) => headings.map((h3) => h3.textContent)), [
-      "Pick a template and add your details",
-      "Paste the job and check your match",
-      "Download and apply",
-    ]);
-    assert.deepEqual(await page.$$eval(`${section} ol > li`, (steps) => steps.map((step) => step.innerText.match(/Step \d/i)?.[0].toLowerCase())), ["step 1", "step 2", "step 3"]);
-    assert.match(await text(section), /Choose from 16 clean templates/);
-    // Each drawing is hidden from screen readers, so its words aren't read out
-    assert.equal(await page.$$eval(`${section} ol > li > [aria-hidden="true"]`, (drawings) => drawings.length), 3, "a decorative drawing per step");
-    const label = await page.$eval(section, (element) => {
-      const visible = [...element.querySelectorAll("*")].filter((node) => !node.closest('[aria-hidden="true"]') && node.children.length === 0);
-      return visible.map((node) => node.textContent).join(" ");
+  await t.test("the header: wordmark, section links, Log in and Sign up", async () => {
+    assert.equal(await page.$eval("header a", (a) => a.textContent), "ResumeCraft");
+    assert.deepEqual(await links('header nav[aria-label="On this page"] a'), ["How it works -> #how-it-works", "Why I built it -> #why"]);
+    const bar = await links("header a");
+    assert.ok(bar.includes("Log in -> /login") && bar.includes("Sign up -> /register"), bar.join(", "));
+    await page.click('header a[href="#why"]');
+    // It's near the end of the page, so the page scrolls as far as it can: the section is on screen
+    await page.waitForFunction(() => {
+      const { top, bottom } = document.getElementById("why").getBoundingClientRect();
+      return location.hash === "#why" && scrollY > 0 && top >= 0 && bottom <= innerHeight;
     });
-    assert.doesNotMatch(label, /ATS match|Docker|From your resume/, "the drawings' text is decoration only");
-    // Order on the page: hero, then How it works, then What it does
-    const order = await page.evaluate(() => ["h1", "#how-it-works", "#what-it-does", "#ready"].map((selector) => document.querySelector(selector).getBoundingClientRect().top));
+    await page.evaluate(() => window.scrollTo(0, 0));
+  });
+
+  await t.test("the hero: headline, two actions, the editor screenshot", async () => {
+    assert.match(await text("main"), /Free resume builder · ATS checker · job tailoring/);
+    assert.equal(await page.$eval("h1", (h1) => h1.textContent), "Write your resume once. Tailor it for every job, honestly.");
+    assert.equal(await page.$$eval("h1 svg[aria-hidden='true']", (svgs) => svgs.length), 1, "the hand-drawn underline is decoration");
+    const actions = await links("main a");
+    assert.ok(actions.includes("Build my resume, it's free -> /register"), actions.join(", "));
+    assert.ok(actions.includes("Check an existing resume → -> /ats-checker"), actions.join(", "));
+    const hero = await page.$eval("main figure img", (img) => ({ src: img.getAttribute("src"), alt: img.alt, loading: img.getAttribute("loading"), loaded: img.complete && img.naturalWidth > 0 }));
+    assert.deepEqual({ ...hero, alt: undefined }, { src: "/landing/editor.webp", alt: undefined, loading: null, loaded: true }, "the hero image loads at once");
+    assert.match(hero.alt, /editor.*live preview/i);
+    assert.match(await text("main figure"), /live preview as you type/);
+  });
+
+  await t.test("the fact strip has the template picker's numbers", async () => {
+    assert.deepEqual(await page.$$eval('ul[aria-label="ResumeCraft in short"] li', (items) => items.map((li) => li.textContent.trim())), [
+      "16 layouts × 6 colour palettes",
+      "PDF export that ATS software reads in order",
+      "Cover letters from the same details",
+      "Free, no credit card",
+    ]);
+  });
+
+  await t.test("'How it works': three steps with screenshots, alternating sides", async () => {
+    const section = "section#how-it-works";
+    assert.equal(await text(`${section} h2`), "How it works");
+    assert.match(await text(section), /Three steps, from a blank page to a PDF you can send\./);
+    assert.deepEqual(await page.$$eval(`${section} ol > li h3`, (headings) => headings.map((h3) => h3.textContent)), [
+      "Pick a template and fill in your details",
+      "Paste the job and check your match",
+      "Download the PDF and apply",
+    ]);
+    assert.match(await text(section), /If a skill is missing, it asks you before adding it\./);
+    assert.match(await text(section), /it asks first, always/);
+    // The big numbers are decoration (the list is numbered for screen readers)
+    assert.deepEqual(await page.$$eval(`${section} ol > li p[aria-hidden="true"]`, (numbers) => numbers.map((p) => p.textContent)), ["01", "02", "03"]);
+    const images = await page.$$eval(`${section} img`, (imgs) => imgs.map((img) => ({ src: img.getAttribute("src"), loading: img.getAttribute("loading"), alt: img.alt.length > 30 })));
+    assert.deepEqual(images, [
+      { src: "/landing/template-picker.webp", loading: "lazy", alt: true },
+      { src: "/landing/match-report.webp", loading: "lazy", alt: true },
+      { src: "/landing/dashboard.webp", loading: "lazy", alt: true },
+    ]);
+    // Text left in rows 1 and 3, right in row 2
+    const sides = await page.$$eval(`${section} ol > li`, (rows) => rows.map((row) => (row.querySelector("h3").getBoundingClientRect().left < row.querySelector("img").getBoundingClientRect().left ? "text-left" : "text-right")));
+    assert.deepEqual(sides, ["text-left", "text-right", "text-left"]);
+  });
+
+  await t.test("'Why I built this', the closing row and the footer; no Rex", async () => {
+    assert.equal(await text("section#why h2"), "Why I built this");
+    assert.match(await text("section#why"), /I'm Ramesh, a software developer in Berlin\.[\s\S]*Designed, built and deployed solo/);
+    assert.deepEqual(await links("section#why a"), [
+      "GitHub -> https://github.com/RameshNaik03",
+      "LinkedIn -> https://linkedin.com/in/ramesh-naik-142946280",
+      "Source code -> https://github.com/RameshNaik03/resume-builder",
+    ]);
+    assert.equal(await text('section[aria-labelledby="next-application"] h2'), "Your next application starts here.");
+    assert.deepEqual(await links('section[aria-labelledby="next-application"] a'), ["Build my resume, it's free -> /register"]);
+    const footer = await text("footer");
+    assert.match(footer, /© \d{4} ResumeCraft · made in Berlin by Ramesh Naik Pathlavath/);
+    assert.match(footer, /Clear, honest resumes, ready to send\./);
+    // In order: hero, facts, How it works, Why, the closing row
+    const order = await page.evaluate(() => ["h1", 'ul[aria-label="ResumeCraft in short"]', "#how-it-works", "#why", "#next-application"].map((selector) => document.querySelector(selector).getBoundingClientRect().top));
     assert.deepEqual([...order].sort((a, b) => a - b), order, `in order: ${order}`);
-    // Three across on a desktop
-    const tops = await page.$$eval(`${section} ol > li`, (steps) => steps.map((step) => Math.round(step.getBoundingClientRect().top)));
-    assert.equal(new Set(tops).size, 1, `side by side: ${tops}`);
+    assert.equal(await page.$('[data-testid="rex"]'), null, "Rex is gone");
+    assert.equal(await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations === Infinity).length), 0, "nothing loops");
   });
 
-  await t.test("'What it does': four feature cards, the 'Ready to build yours?' band and the footer", async () => {
-    const features = 'section[aria-labelledby="what-it-does"]';
-    assert.equal(await text(`${features} h2`), "What it does");
-    assert.match(await text(features), /Everything you need to apply with confidence, in one place\./);
-    assert.deepEqual(await page.$$eval(`${features} li h3`, (headings) => headings.map((h3) => h3.textContent)), ["ATS-friendly templates", "Honest job tailoring", "ATS checker", "Cover letters"]);
-    assert.equal(await page.$$eval(`${features} li > [aria-hidden="true"] svg`, (icons) => icons.length), 4, "a decorative icon per card");
-    const tops = await page.$$eval(`${features} li`, (cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
-    assert.equal(new Set(tops).size, 1, `four across: ${tops}`);
-    const band = await text('section[aria-labelledby="ready"]');
-    assert.match(band, /Ready to build yours\?/);
-    assert.equal(await page.$eval('section[aria-labelledby="ready"] a', (a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`), "Build my resume -> /register");
-    assert.match(await text("footer"), /ResumeCraft[\s\S]*Clear, honest resumes, ready to send\./);
-    // Nothing from the earlier, busier version
-    for (const gone of ['[data-testid="workbench"]', "#sandbox", 'input[type="range"]', "textarea"]) assert.equal(await page.$(gone), null, gone);
-  });
-
-  await t.test("Rex: closed at first, opens one message with Build my resume, closes again", async () => {
-    assert.equal(await page.$("#rex-message"), null, "closed at first");
-    assert.equal(await page.$eval(rexButton, (button) => button.getAttribute("aria-expanded")), "false");
-    assert.equal(await page.$eval(rexButton, (button) => button.getAttribute("aria-label")), "Ask Rex, the resume helper");
-    await page.click(rexButton);
-    await page.waitForSelector("#rex-message");
-    assert.equal(await page.$eval(rexButton, (button) => button.getAttribute("aria-expanded")), "true");
-    assert.match(await text("#rex-message"), /Hi, I'm Rex!/);
-    assert.equal(await page.$eval("#rex-message a", (a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`), "Build my resume -> /register");
-    await page.click(rexButton);
-    assert.equal(await page.$("#rex-message"), null, "closed again");
-    assert.equal(await page.$eval(rexButton, (button) => button.getAttribute("aria-expanded")), "false");
-  });
-
-  await t.test("Rex bobs; with reduced motion nothing moves", async () => {
-    const loops = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations === Infinity)
-        .map((animation) => Boolean(animation.effect.target?.closest('[data-testid="rex"]')))
-    );
-    assert.ok(loops.length === 1 && loops[0], `only Rex loops: ${loops}`);
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-    await page.reload({ waitUntil: "networkidle0" });
-    assert.equal(await page.evaluate(() => document.getAnimations().length), 0, "no animation at all");
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
-  });
-
-  await t.test("on a phone: no sideways scrolling, the cards stacked", async () => {
-    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await t.test("on a phone: no sideways scrolling, rows stacked with the text first", async () => {
+    await page.setViewport({ width: 375, height: 812, isMobile: true, hasTouch: true });
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
-    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
-    for (const list of ['section[aria-labelledby="how-it-works"] ol > li', 'section[aria-labelledby="what-it-does"] li']) {
-      const boxes = await page.$$eval(list, (cards) => cards.map((card) => card.getBoundingClientRect()).map(({ left, right }) => ({ left: Math.round(left), right: Math.round(right) })));
-      assert.equal(new Set(boxes.map((box) => box.left)).size, 1, `stacked: ${list}`);
-      assert.ok(boxes.every((box) => box.right <= 390), `fits the screen: ${list}`);
-    }
-    // The drawings fit inside their cards
-    const spill = await page.$$eval('section[aria-labelledby="how-it-works"] ol > li > [aria-hidden="true"]', (drawings) =>
-      drawings.filter((drawing) => drawing.scrollWidth > drawing.clientWidth || drawing.scrollHeight > drawing.clientHeight).length
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 375);
+    const rows = await page.$$eval("section#how-it-works ol > li", (items) =>
+      items.map((row) => {
+        const [heading, image] = [row.querySelector("h3"), row.querySelector("img")].map((element) => element.getBoundingClientRect());
+        return heading.bottom <= image.top && image.right <= 375;
+      })
     );
-    assert.equal(spill, 0, "no drawing overflows its card");
-    await page.click(rexButton);
-    await page.waitForSelector("#rex-message");
-    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, "Rex's message fits too");
+    assert.deepEqual(rows, [true, true, true], "each screenshot below its text, inside the screen");
+    assert.ok(await page.$eval('header a[href="/register"]', (a) => a.getBoundingClientRect().right <= 375), "Sign up fits in the bar");
   });
 });

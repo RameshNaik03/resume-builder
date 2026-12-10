@@ -39,6 +39,24 @@
   --ds-sky-fg: #1f3f66;
   --ds-butter: #f8ecc6;
   --ds-butter-fg: #6b4c0c;
+  /* The landing page's "human" look (a .human wrapper, see below): white, one solid blue,
+     warm amber only for the hand-drawn underline and the handwritten notes */
+  --ds-wash: #fafafa; /* The fact strip and the screenshots' backgrounds */
+  --ds-highlight: #f59e0b; /* The hand-drawn underline (decoration) */
+  --ds-note: #b45309; /* Handwritten notes (4.8:1 on white and on the wash) */
+  --ds-numeral: #dbe3f5; /* The big pale step numbers (decoration) */
+  --ds-human-canvas: #ffffff;
+  --ds-human-surface: #ffffff;
+  --ds-human-surface-2: #f3f4f6;
+  --ds-human-fg: #111827;
+  --ds-human-fg-muted: #4b5563;
+  --ds-human-fg-subtle: #6b7280;
+  --ds-human-line: #e5e7eb;
+  --ds-human-line-strong: #d1d5db;
+  --ds-human-accent: #1d4ed8;
+  --ds-human-accent-strong: #1e40af;
+  --ds-human-accent-soft: #eef3ff;
+  --ds-human-on-accent: #ffffff;
   --ds-elevation-soft: 0 1px 2px rgb(28 27 25 / 0.04), 0 1px 3px rgb(28 27 25 / 0.04);
   --ds-elevation-raised: 0 2px 4px rgb(28 27 25 / 0.04), 0 8px 24px -6px rgb(28 27 25 / 0.1);
   --ds-elevation-overlay: 0 4px 8px rgb(28 27 25 / 0.05), 0 24px 48px -12px rgb(28 27 25 / 0.22);
@@ -74,10 +92,46 @@
   --ds-sky-fg: #adc6e6;
   --ds-butter: #332b17;
   --ds-butter-fg: #ebd08c;
+  --ds-wash: #15181e;
+  --ds-highlight: #f59e0b;
+  --ds-note: #fbbf24;
+  --ds-numeral: #252d40;
+  --ds-human-canvas: #0f1115;
+  --ds-human-surface: #161920;
+  --ds-human-surface-2: #1c2028;
+  --ds-human-fg: #f3f4f6;
+  --ds-human-fg-muted: #a7adb9;
+  --ds-human-fg-subtle: #7a808c;
+  --ds-human-line: #262a33;
+  --ds-human-line-strong: #383d48;
+  --ds-human-accent: #8fb0ff;
+  --ds-human-accent-strong: #b3caff;
+  --ds-human-accent-soft: #18223a;
+  --ds-human-on-accent: #0a1430;
   --ds-elevation-soft: 0 1px 2px rgb(0 0 0 / 0.3);
   --ds-elevation-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -6px rgb(0 0 0 / 0.45);
   --ds-elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
   color-scheme: dark;
+}
+
+/* The landing page's look: a .human wrapper (the AppShell adds it on "/") swaps the quiet
+   palette for the --ds-human-* one (white page, near-black text, one solid blue) and sets
+   everything in DM Sans. Components inside need no changes: bg-canvas, text-fg, border-line...
+   read the swapped values */
+.human {
+  --ds-canvas: var(--ds-human-canvas);
+  --ds-surface: var(--ds-human-surface);
+  --ds-surface-2: var(--ds-human-surface-2);
+  --ds-fg: var(--ds-human-fg);
+  --ds-fg-muted: var(--ds-human-fg-muted);
+  --ds-fg-subtle: var(--ds-human-fg-subtle);
+  --ds-line: var(--ds-human-line);
+  --ds-line-strong: var(--ds-human-line-strong);
+  --ds-accent: var(--ds-human-accent);
+  --ds-accent-strong: var(--ds-human-accent-strong);
+  --ds-accent-soft: var(--ds-human-accent-soft);
+  --ds-on-accent: var(--ds-human-on-accent);
+  font-family: var(--font-human);
 }
 
 @theme inline {
@@ -109,6 +163,10 @@
   --color-sky-fg: var(--ds-sky-fg);
   --color-butter: var(--ds-butter);
   --color-butter-fg: var(--ds-butter-fg);
+  --color-wash: var(--ds-wash);
+  --color-highlight: var(--ds-highlight);
+  --color-note: var(--ds-note);
+  --color-numeral: var(--ds-numeral);
   --shadow-soft: var(--ds-elevation-soft);
   --shadow-raised: var(--ds-elevation-raised);
   --shadow-overlay: var(--ds-elevation-overlay);
@@ -117,23 +175,19 @@
 @theme {
   /* A refined serif for large page headings only; Inter (font-sans) for everything else */
   --font-title: "Newsreader", "Iowan Old Style", Georgia, serif;
+  /* The landing page's fonts: DM Sans for everything (set by .human), Caveat only for its two
+     handwritten notes */
+  --font-human: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", cursive;
+  --tracking-heading: -0.02em;
+  --radius-control: 0.625rem; /* 10px: the landing page's buttons */
 
   /* A sheet of A4 paper (resume thumbnails and previews): aspect-page */
   --aspect-page: 210 / 297;
 
-  /* Motion: a gentle fade-in on load, and Rex the landing page's helper bobbing.
-     Always use them as motion-safe:animate-*, so they're off when the user asks for reduced motion */
+  /* Motion: a gentle fade-in on load. Always use it as motion-safe:animate-*, so it's off when
+     the user asks for reduced motion */
   --animate-fade-in: fade-in 0.7s ease-out both;
-  --animate-bob: bob 3s ease-in-out infinite;
-  @keyframes bob {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-4px);
-    }
-  }
   @keyframes fade-in {
     from {
       opacity: 0;
@@ -159,14 +213,30 @@
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), var(--ds-elevation-raised);
 }
 
-/* The type scale: serif for page-level headings, Inter for the rest */
-@utility type-hero {
-  font-family: var(--font-title);
-  font-size: clamp(2.5rem, 2rem + 2.6vw, 4rem); /* 40px on phones up to 64px: the landing headline only */
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+/* The landing page's headings: DM Sans, bold, tight */
+@utility type-human-hero {
+  font-family: var(--font-human);
+  font-size: clamp(2.25rem, 1.7rem + 2.4vw, 3.5rem); /* 36px on phones up to 56px: the landing headline only */
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
 }
+@utility type-human-display {
+  font-family: var(--font-human);
+  font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.5rem); /* 28px up to 40px: the landing's section headings */
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+}
+/* Handwriting, for the landing page's two notes only */
+@utility type-hand {
+  font-family: var(--font-hand);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  font-weight: 600;
+}
+
+/* The type scale: serif for page-level headings, Inter for the rest */
 @utility type-display {
   font-family: var(--font-title);
   font-size: 2.75rem; /* 44px */

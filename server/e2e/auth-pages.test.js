@@ -30,13 +30,12 @@ test("landing, sign-in pages and 404", async (t) => {
   await t.test("landing: headline, the two actions, the sections in order, the ATS link", async () => {
     await logIn(page, null);
     await page.goto(`${APP}/`, { waitUntil: "networkidle0" });
-    assert.match(await text("h1"), /A resume that's clear, honest and ready to send\./);
-    assert.equal(await page.$eval("h1 em", (em) => em.textContent), "clear, honest");
-    const build = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume").map((a) => a.getAttribute("href")));
-    assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume -> /register: ${build}`);
-    assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check my resume");
+    assert.match(await text("h1"), /Write your resume once\. Tailor it for every job, honestly\./);
+    const build = await page.$$eval("main a", (links) => links.filter((a) => a.textContent.trim() === "Build my resume, it's free").map((a) => a.getAttribute("href")));
+    assert.ok(build.length >= 1 && build.every((href) => href === "/register"), `Build my resume, it's free -> /register: ${build}`);
+    assert.equal(await page.$eval('main a[href="/ats-checker"]', (a) => a.textContent.trim()), "Check an existing resume →");
     const headings = await page.$$eval("main h2", (elements) => elements.map((h2) => h2.textContent.trim()));
-    const order = ["How it works", "What it does", "Ready to build yours?"].map((heading) => headings.indexOf(heading));
+    const order = ["How it works", "Why I built this", "Your next application starts here."].map((heading) => headings.indexOf(heading));
     assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `sections in order: ${headings.join(" | ")}`);
     assert.match(await text("footer"), /ResumeCraft/);
     assert.equal(await page.$eval("header a", (a) => a.textContent.trim()), "ResumeCraft", "the AppShell's logo");
