@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Plus, Target, Trash2, Upload, X } from "lucide-react";
+import { Plus, Target, Trash2, Upload, X } from "lucide-react";
 import toast from "../utils/toast";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
@@ -11,7 +11,7 @@ import ApplicationCard from "../components/ApplicationCard";
 import ConfirmModal from "../components/ConfirmModal";
 import DeleteApplicationModal from "../components/DeleteApplicationModal";
 import ImportResumeModal from "../components/ImportResumeModal";
-import Button from "../components/ui/Button";
+import Button, { TEXT_LINK } from "../components/ui/Button";
 import { Alert, EmptyState, PageHeader } from "../components/ui/Display";
 import { clearPendingImport, getPendingImport } from "../utils/resumeFile";
 import { pageClass } from "../components/ui/pageLayout";
@@ -205,8 +205,9 @@ export default function Dashboard() {
             <Button icon={Upload} onClick={() => setIsImportOpen(true)}>
               Upload
             </Button>
-            <Button variant="primary" icon={Plus} onClick={handleCreate} loading={creating}>
-              {creating ? "Creating…" : "Create resume"}
+            {/* With no resumes the empty state's button is the one primary action */}
+            <Button variant={!loading && !loadError && resumes.length === 0 ? "secondary" : "primary"} icon={Plus} onClick={handleCreate} loading={creating}>
+              {creating ? "Creating…" : "New resume"}
             </Button>
           </>
         }
@@ -233,24 +234,25 @@ export default function Dashboard() {
           </Alert>
         ) : resumes.length === 0 ? (
           <EmptyState
-            icon={FileText}
+            mark="01"
+            titleAs="h2"
             title="No resumes yet"
             description="Start from a blank page, or upload the resume you already have and we'll fill in the editor for you."
             action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button icon={Upload} onClick={() => setIsImportOpen(true)}>
+              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                <Button variant="primary" size="lg" icon={Plus} onClick={handleCreate} loading={creating}>
+                  New resume
+                </Button>
+                <button type="button" onClick={() => setIsImportOpen(true)} className={TEXT_LINK}>
                   Upload a resume
-                </Button>
-                <Button variant="primary" icon={Plus} onClick={handleCreate} loading={creating}>
-                  Create resume
-                </Button>
+                </button>
               </div>
             }
           />
         ) : (
           <div className="space-y-12">
             {selectedCount > 0 && (
-              <div className="sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-raised" data-testid="bulk-bar" role="region" aria-label="Selected items">
+              <div className="sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-wash px-4 py-3" data-testid="bulk-bar" role="region" aria-label="Selected items">
                 <p className="type-label text-fg" aria-live="polite">
                   {selectedCount} selected
                 </p>

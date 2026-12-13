@@ -4,7 +4,7 @@ import { CheckCircle2, Copy, FileText, Info, PenLine, Wand2 } from "lucide-react
 import toast from "../../utils/toast";
 import CategoryCard from "./CategoryCard";
 import { pageClass } from "../ui/pageLayout";
-import { Alert, Badge, Card, CardHeader } from "../ui/Display";
+import { Alert, Badge, Card, CardHeader, PageHeader } from "../ui/Display";
 import { ScoreRing } from "../ui/Meter";
 import Button from "../ui/Button";
 import BackLink from "../ui/BackLink";
@@ -87,11 +87,11 @@ function TagList({ items, tone }) {
   );
 }
 
-// A small heading inside a card, with its count
+// A small heading inside a card (the small blue uppercase label), with its count
 function GroupHeading({ children, count }) {
   return (
-    <h3 className="mt-5 type-label text-fg">
-      {children} <span className="font-normal text-fg-muted tabular-nums">({count})</span>
+    <h3 className="mt-5 type-overline text-accent">
+      {children} <span className="text-fg-muted tabular-nums">({count})</span>
     </h3>
   );
 }
@@ -127,11 +127,11 @@ function Keywords({ result }) {
           </>
         }
       />
-      <GroupHeading count={missing.length}>Missing</GroupHeading>
-      {missing.length ? <TagList items={missing} tone="danger" /> : <p className="mt-2 type-small text-fg-muted">Your resume covers every keyword we found.</p>}
-
       <GroupHeading count={matched.length}>Matched</GroupHeading>
       {matched.length ? <TagList items={matched} tone="success" /> : <p className="mt-2 type-small text-fg-muted">None of the job's keywords appear yet.</p>}
+
+      <GroupHeading count={missing.length}>Missing</GroupHeading>
+      {missing.length ? <TagList items={missing} tone="danger" /> : <p className="mt-2 type-small text-fg-muted">Your resume covers every keyword we found.</p>}
 
       {[...matched, ...missing].some((k) => k.required) && <p className="mt-4 type-small text-fg-muted">* Listed in the job's requirements</p>}
     </Card>
@@ -181,6 +181,7 @@ function Report({ result }) {
   const [openId, setOpenId] = useState(null);
   return (
     <div className="space-y-6">
+      <Keywords result={result} />
       <TopFixes checks={result.checks} score={result.score} />
       <section aria-labelledby="categories-title">
         <h2 id="categories-title" className="mb-3 type-h3 text-fg">
@@ -192,7 +193,6 @@ function Report({ result }) {
           ))}
         </div>
       </section>
-      <Keywords result={result} />
       {result.ai && <AiSuggestions ai={result.ai} />}
     </div>
   );
@@ -257,13 +257,20 @@ export default function AtsResults({ result, onReset, onGenerate, generating }) 
 
   return (
     <div className={pageClass()}>
-      <BackLink onClick={onReset}>Check another resume</BackLink>
+      <PageHeader
+        back={
+          <div className="mb-3">
+            <BackLink onClick={onReset}>Check another resume</BackLink>
+          </div>
+        }
+        title="Your ATS results"
+        description="How easily applicant tracking software can read your resume, and what to fix first."
+      />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
         {/* Left: score and actions */}
         <div className="space-y-6">
           <Card className="flex flex-col items-center text-center">
-            <h1 className="sr-only">Your ATS results</h1>
             <ScoreRing value={result.score} label={result.grade} name="ATS score" size="lg" animate />
             <p className="mt-4 max-w-full truncate type-label text-fg" title={file.name}>
               {file.name}

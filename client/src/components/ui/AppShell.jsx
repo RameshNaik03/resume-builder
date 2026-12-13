@@ -91,7 +91,7 @@ function TopBar({ landing }) {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-accent ${isActive ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg"}`
+                  `rounded-lg px-3 py-1.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-accent ${isActive ? "bg-accent-soft text-accent" : "text-fg-muted hover:text-fg"}`
                 }
               >
                 {label}

@@ -24,7 +24,7 @@ export default function FileDropzone({ onFiles, disabled = false, primary = fals
         setIsDragging(false);
         if (!disabled) onFiles(event.dataTransfer.files);
       }}
-      className={`rounded-xl border border-dashed px-6 py-10 text-center transition-colors ${isDragging ? "border-accent bg-accent-soft" : "border-line-strong bg-surface-2"}`}
+      className={`rounded-xl border border-dashed px-6 py-10 text-center transition-colors ${isDragging ? "border-accent bg-accent-soft" : "border-line-strong bg-wash"}`}
     >
       <Upload className="mx-auto size-6 text-fg-muted" aria-hidden="true" />
       <p className="mt-3 type-label text-fg">{isDragging ? "Drop your file here" : "Drag and drop your resume here"}</p>

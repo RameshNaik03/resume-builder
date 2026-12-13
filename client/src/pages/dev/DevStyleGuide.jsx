@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import toast from "../../utils/toast";
-import { Download, FileText, Moon, Plus, Search, Sun, Target, Trash2, Upload } from "lucide-react";
+import { Download, Moon, Plus, Sun, Target, Trash2, Upload } from "lucide-react";
 import { getTheme, setTheme, subscribe } from "../../utils/theme";
 import { SAMPLE_RESUME } from "../../templates/sampleResume";
 import Button from "../../components/ui/Button";
@@ -379,8 +379,8 @@ export default function DevStyleGuide() {
               />
             </Card>
             <div className="mt-6 grid gap-6 md:grid-cols-2">
-              <EmptyState icon={FileText} title="No resumes yet" description="Start from scratch, or upload the resume you already have and we'll read it in." action={<Button variant="primary" icon={Plus}>Create a resume</Button>} />
-              <EmptyState icon={Search} title="No saved jobs" description="Paste a job description to see how well your resume matches it." action={<Button>Tailor to a job</Button>} />
+              <EmptyState mark="01" title="No resumes yet" description="Start from scratch, or upload the resume you already have and we'll read it in." action={<Button variant="primary" icon={Plus}>New resume</Button>} />
+              <EmptyState title="No saved jobs" description="Paste a job description to see how well your resume matches it." action={<Button variant="primary">Tailor to a job</Button>} />
             </div>
           </Section>
 

@@ -43,15 +43,16 @@ export default function Settings() {
             {SECTIONS.map(({ id, label, description, icon: Icon }) => {
               // At /settings (no section) Profile is shown on desktop, so it's marked there only
               const active = section ? id === section : id === "profile";
-              const activeClass = active ? "md:bg-surface-2 md:text-fg" : "";
+              // The current section in the accent (one colour class at a time, so they don't conflict)
+              const stateClass = active ? "md:bg-accent-soft md:text-accent" : "md:text-fg-muted md:hover:text-fg";
               return (
                 <li key={id}>
                   <Link
                     to={`/settings/${id}`}
                     aria-current={section && active ? "page" : undefined}
-                    className={`flex items-center gap-3 px-4 py-3.5 text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent md:rounded-lg md:px-3 md:py-2 md:text-fg-muted md:hover:text-fg ${activeClass}`}
+                    className={`flex items-center gap-3 px-4 py-3.5 text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent md:rounded-lg md:px-3 md:py-2 ${stateClass}`}
                   >
-                    <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                    <Icon className={`size-4 shrink-0 ${active ? "md:text-accent" : ""} text-fg-muted`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block type-label">{label}</span>
                       <span className="block truncate type-small text-fg-muted md:hidden">{description}</span>

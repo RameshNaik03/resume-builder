@@ -1,11 +1,13 @@
 import { Copy, FileText, Gauge, PenLine, Target, Trash2 } from "lucide-react";
 import timeAgo from "../utils/timeAgo";
+import { getTemplate } from "../templates/registry";
 import { Badge } from "./ui/Display";
 import DocumentCard, { DocumentCardSkeleton } from "./DocumentCard";
 import OriginalDocument from "./original/OriginalDocument";
 
-// A resume on the dashboard: its first page, title, when it was last updated, its ATS score (if
-// checked) and a menu: open, tailor to a job, ATS check, duplicate, delete.
+// A resume on the dashboard: its first page, title, template and when it was last updated, its
+// ATS score (if checked), an Edit button and a menu: open, tailor to a job, ATS check, duplicate,
+// delete.
 // An imported resume also offers "View original". One kept in its original design (no template
 // chosen yet) shows the uploaded file's first page and opens the original's page; its menu
 // offers "Edit with a matching template", and its ATS check runs on the file itself.
@@ -23,7 +25,8 @@ export default function ResumeCard({ resume, onDuplicate, onDelete, onRecheck, b
       to={keptOriginal ? originalPage : `/editor/${resume._id}`}
       title={resume.title}
       linkProps={{ title: resume.title }}
-      meta={busyLabel ?? `${keptOriginal ? `Your original ${original.kind.toUpperCase()} · ` : ""}Updated ${timeAgo(resume.updatedAt)}`}
+      meta={busyLabel ?? `${keptOriginal ? `Your original ${original.kind.toUpperCase()}` : getTemplate(resume.template).name} · Updated ${timeAgo(resume.updatedAt)}`}
+      action={keptOriginal ? { label: "Edit", icon: PenLine, to: `${originalPage}?match=1` } : { label: "Edit", icon: PenLine, to: `/editor/${resume._id}` }}
       thumbnail={keptOriginal ? <OriginalDocument resume={resume} pages="first" width={196} /> : undefined}
       badge={
         ats?.score != null && (

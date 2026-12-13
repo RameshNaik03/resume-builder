@@ -18,6 +18,7 @@ import ConfirmModal from "../components/ConfirmModal";
 import ResumePreview from "../components/ResumePreview";
 import RichTextEditor from "../components/editor/RichTextEditor";
 import { pageClass } from "../components/ui/pageLayout";
+import ErrorScreen from "../components/ui/ErrorScreen";
 import { Alert, Card, CardHeader, PageHeader } from "../components/ui/Display";
 import { Field, Input, Select, Textarea } from "../components/ui/Form";
 import Button from "../components/ui/Button";
@@ -172,7 +173,7 @@ function StrengthCheck({ strength, evidenceWords }) {
   return (
     <Card as="section" aria-labelledby="letter-strength" data-testid="letter-strength">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="letter-strength" className="type-h3 text-fg">
+        <h2 id="letter-strength" className="type-overline text-accent">
           Letter strength
         </h2>
         <span className="type-small text-fg-muted tabular-nums">
@@ -283,13 +284,15 @@ function NewLetter() {
 
   if (failed) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">Choose a job first</h1>
-        <p className="mt-2 type-body text-fg-muted">Cover letters are written for a tailored resume and its job.</p>
-        <Button as={Link} to="/tailor" variant="primary" className="mt-6">
-          Tailor to a job
-        </Button>
-      </div>
+      <ErrorScreen
+        title="Choose a job first"
+        text="Cover letters are written for a tailored resume and its job."
+        actions={
+          <Button as={Link} to="/tailor" variant="primary" size="lg">
+            Tailor to a job
+          </Button>
+        }
+      />
     );
   }
   if (!job) return <Loader text="Loading the job..." />;
@@ -460,12 +463,14 @@ function LetterEditor({ id }) {
 
   if (failed) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">We couldn't open this cover letter</h1>
-        <Button as={Link} to="/dashboard" variant="primary" className="mt-6">
-          Back to dashboard
-        </Button>
-      </div>
+      <ErrorScreen
+        title="We couldn't open this cover letter"
+        actions={
+          <Button as={Link} to="/dashboard" variant="primary" size="lg">
+            Back to dashboard
+          </Button>
+        }
+      />
     );
   }
   if (!letter || !resume) return <Loader text="Opening your cover letter..." />;
@@ -473,7 +478,7 @@ function LetterEditor({ id }) {
   return (
     <div>
       {/* Top bar: the same as the resume editor's (sits just below the AppShell's bar) */}
-      <div className="sticky top-16 z-10 border-b border-line bg-surface">
+      <div className="sticky top-16 z-10 border-b border-line bg-wash">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
           <Button as={Link} to={letter.jobId ? `/tailor/jobs/${letter.jobId}` : "/dashboard"} variant="ghost" iconOnly icon={ArrowLeft} aria-label="Back" title="Back" />
           <input
@@ -511,7 +516,7 @@ function LetterEditor({ id }) {
 
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-2">
         {/* Left: the letter (min-w-0: grid columns may shrink below the A4 preview's width) */}
-        <div className={`min-w-0 space-y-4 ${view === "edit" ? "block" : "hidden"} lg:block`}>
+        <div className={`min-w-0 space-y-4 self-start rounded-xl border border-line bg-wash p-3 sm:p-4 ${view === "edit" ? "block" : "hidden"} lg:block`}>
           {placeholders.length > 0 && (
             <div data-testid="letter-placeholders">
               <Alert tone="warning" role="status" title={`Fill ${placeholders.length === 1 ? "this" : `these ${placeholders.length}`} before sending`}>
@@ -531,7 +536,7 @@ function LetterEditor({ id }) {
           <OpeningPicker options={letter.openingOptions} current={currentOpening} busy={busy} onChoose={pickOpening} />
 
           <Card as="section" aria-labelledby="letter-recipient" className="space-y-4">
-            <h2 id="letter-recipient" className="type-h3 text-fg">
+            <h2 id="letter-recipient" className="type-overline text-accent">
               Recipient
             </h2>
             <RecipientFields
@@ -547,7 +552,7 @@ function LetterEditor({ id }) {
           </Card>
 
           <Card as="section" aria-labelledby="letter-text" className="space-y-4">
-            <h2 id="letter-text" className="type-h3 text-fg">
+            <h2 id="letter-text" className="type-overline text-accent">
               Letter
             </h2>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -575,7 +580,7 @@ function LetterEditor({ id }) {
 
           <Card as="section" aria-labelledby="letter-regenerate" className="space-y-5">
             <div>
-              <h2 id="letter-regenerate" className="type-h3 text-fg">
+              <h2 id="letter-regenerate" className="type-overline text-accent">
                 Regenerate
               </h2>
               <p className="mt-0.5 type-small text-fg-muted">Rewrite the text from your tailored resume with other options. It replaces the text above.</p>

@@ -27,7 +27,7 @@ import Switch from "../components/Switch";
 import Button from "../components/ui/Button";
 import Tabs from "../components/ui/Tabs";
 import { Alert, Badge } from "../components/ui/Display";
-import { pageClass } from "../components/ui/pageLayout";
+import ErrorScreen from "../components/ui/ErrorScreen";
 import { fitSuggestions } from "../templates/fit";
 
 // Text and dot colour for each save status
@@ -144,16 +144,20 @@ export default function Editor() {
 
   if (loadError) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">Couldn't open this resume</h1>
-        <p className="mt-2 type-body text-fg-muted">{loadError}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => window.location.reload()}>Try again</Button>
-          <Button as={Link} to="/dashboard" variant="primary">
-            Back to dashboard
-          </Button>
-        </div>
-      </div>
+      <ErrorScreen
+        title="Couldn't open this resume"
+        text={loadError}
+        actions={
+          <>
+            <Button as={Link} to="/dashboard" variant="primary" size="lg">
+              Back to dashboard
+            </Button>
+            <Button size="lg" onClick={() => window.location.reload()}>
+              Try again
+            </Button>
+          </>
+        }
+      />
     );
   }
 
@@ -186,7 +190,7 @@ export default function Editor() {
   return (
     <div>
       {/* Top bar (sits just below the AppShell's 4rem bar) */}
-      <div className="sticky top-16 z-10 border-b border-line bg-surface" data-testid="editor-toolbar">
+      <div className="sticky top-16 z-10 border-b border-line bg-wash" data-testid="editor-toolbar">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
           <Button variant="ghost" iconOnly icon={ArrowLeft} onClick={handleBack} aria-label="Back to dashboard" title="Back to dashboard" />
           <input
@@ -284,8 +288,8 @@ export default function Editor() {
 
       {/* Two columns on large screens; Edit / Preview decides which one shows on smaller ones */}
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:grid-cols-2">
-        {/* Left: content form or design settings */}
-        <div className={`min-w-0 space-y-4 ${activeTab === "edit" ? "block" : "hidden"} lg:block`}>
+        {/* Left: content form or design settings, on the wash; the preview stays on white */}
+        <div className={`min-w-0 space-y-4 self-start rounded-xl border border-line bg-wash p-3 sm:p-4 ${activeTab === "edit" ? "block" : "hidden"} lg:block`}>
           <Tabs
             variant="segmented"
             fullWidth

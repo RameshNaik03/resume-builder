@@ -3,13 +3,13 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 // The app's display components (the landing page's look):
 // Card, Badge, Alert, Tooltip, EmptyState, PageHeader and StatCard.
 
-// A surface with a thin border. interactive: lifts slightly on hover (a whole-card link).
-// padding: "none" for media (a resume thumbnail), else 16px or 20px / 24px.
-// tone "quiet": a flat surface-2 card for asides and help (instead of overriding classes,
-// which would conflict with the card's own background and shadow)
+// A white surface with a thin border and no shadow. interactive: a soft shadow on hover (a
+// whole-card link). padding: "none" for media (a resume thumbnail), else 16px or 20px / 24px.
+// tone "quiet": a flat card on the subtle wash for asides and help (instead of overriding
+// classes, which would conflict with the card's own background)
 export function Card({ as: Element = "div", interactive = false, padding = "md", tone = "default", className = "", children, ...props }) {
   const pad = { none: "", sm: "p-4", md: "p-5 sm:p-6" }[padding];
-  const surface = tone === "quiet" ? "bg-surface-2" : "bg-surface shadow-soft";
+  const surface = tone === "quiet" ? "bg-wash" : "bg-surface";
   return (
     <Element
       className={`rounded-xl border border-line ${surface} ${interactive ? "transition-[box-shadow,border-color] hover:border-line-strong hover:shadow-raised" : ""} ${pad} ${className}`}
@@ -88,18 +88,34 @@ export function Tooltip({ content, children }) {
   );
 }
 
-// Nothing here yet: a quiet icon, one sentence of what goes here, and the action that adds it
-export function EmptyState({ icon: Icon, title, description, action }) {
+// Nothing here yet, on the subtle wash: optionally a big pale word or number like the landing's
+// step numbers (mark, decoration only), the title, one short sentence and the action that adds
+// it (one primary button). No pictures.
+export function EmptyState({ mark, title, description, action, titleAs: Title = "h3" }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-14 text-center">
-      {Icon && (
-        <span className="grid size-10 place-items-center rounded-full bg-surface-2 text-fg-muted">
-          <Icon className="size-5" aria-hidden="true" />
-        </span>
+    <div className="flex flex-col items-center rounded-xl border border-line bg-wash px-6 py-14 text-center sm:py-16">
+      {mark && (
+        <p aria-hidden="true" className="mb-5 text-6xl leading-none font-bold tracking-heading text-numeral sm:text-7xl">
+          {mark}
+        </p>
       )}
-      <h3 className="mt-4 type-h3 text-fg">{title}</h3>
-      {description && <p className="mt-1 max-w-sm type-body text-fg-muted">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      <Title className="type-h2 text-fg">{title}</Title>
+      {description && <p className="mt-2 max-w-md type-body text-fg-muted">{description}</p>}
+      {action && <div className="mt-6">{action}</div>}
+    </div>
+  );
+}
+
+// A number that matters, big and bold, with a plain label under it (a count, a score).
+//   unit - small, right after the number ("%"); tone - its colour (default: the text colour)
+export function BigStat({ value, unit, label, tone = "text-fg", className = "", ...props }) {
+  return (
+    <div className={className} {...props}>
+      <p className={`type-stat ${tone}`}>
+        {value}
+        {unit && <span className="ml-0.5 text-2xl">{unit}</span>}
+      </p>
+      <p className="mt-2 type-small text-fg-muted">{label}</p>
     </div>
   );
 }
@@ -128,7 +144,7 @@ export function StatCard({ label, value, unit, note, tone = "neutral" }) {
     <Card padding="sm">
       <p className="type-small text-fg-muted">{label}</p>
       <p className="mt-1 flex items-baseline gap-1">
-        <span className="text-3xl leading-none font-bold tracking-heading text-fg tabular-nums">{value}</span>
+        <span className="text-4xl leading-none font-bold tracking-heading text-fg tabular-nums">{value}</span>
         {unit && <span className="type-small text-fg-muted">{unit}</span>}
       </p>
       {note && <p className={`mt-2 type-small ${noteColor}`}>{note}</p>}

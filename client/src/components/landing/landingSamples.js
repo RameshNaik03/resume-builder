@@ -34,7 +34,7 @@ export const STEPS = [
     text: "Paste a job description to see your match score, the skills your resume already shows and the ones the job asks for that it doesn't. Tailoring rewords your real experience for that job.",
     emphasis: "If a skill is missing, it asks you before adding it.",
     note: "it asks first, always",
-    image: { src: "/landing/match-report.webp", width: 1200, height: 715, alt: "A job match: a 67% match score, eight skills the resume shows, and for the missing skill HTML a form asking where you used it before anything is added." },
+    image: { src: "/landing/match-report.webp", width: 1200, height: 716, alt: "A job match: a 67% match score, eight skills the resume shows, and for the missing skill HTML a form asking where you used it before anything is added." },
   },
   {
     id: "download",

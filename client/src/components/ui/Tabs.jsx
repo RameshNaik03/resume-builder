@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-// "Quiet professional" tabs.
+// Tabs; the selected one in the accent blue.
 //   variant "underline" - page-level views (Report / What the ATS sees)
 //   variant "segmented" - a compact switch inside a card (Content / Design, Upload / My resumes)
 // tabs: [{ id, label, count? }]; value / onChange: the selected id. Arrow keys move between tabs.
@@ -32,8 +32,8 @@ export default function Tabs({ tabs, value, onChange, variant = "underline", lab
             onKeyDown={(event) => move(event, index)}
             className={
               segmented
-                ? `${fullWidth ? "flex-1" : ""} rounded-md px-3 py-1.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-accent ${selected ? "bg-surface text-fg shadow-soft" : "text-fg-muted hover:text-fg"}`
-                : `-mb-px border-b-2 pb-2.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${selected ? "border-fg text-fg" : "border-transparent text-fg-muted hover:text-fg"}`
+                ? `${fullWidth ? "flex-1" : ""} rounded-md px-3 py-1.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-accent ${selected ? "bg-surface text-accent ring-1 ring-line" : "text-fg-muted hover:text-fg"}`
+                : `-mb-px border-b-2 pb-2.5 type-label transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${selected ? "border-accent text-accent" : "border-transparent text-fg-muted hover:text-fg"}`
             }
           >
             {tab.label}
