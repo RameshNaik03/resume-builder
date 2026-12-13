@@ -10,7 +10,7 @@ import Avatar from "./Avatar";
 import Button from "./Button";
 import Menu from "./Menu";
 import SiteFooter from "./SiteFooter";
-import Wordmark from "./Wordmark";
+import SiteHeader from "./SiteHeader";
 
 // The frame of every page except the sign-in pages (see AuthLayout): one top navigation and
 // the page below it.
@@ -81,11 +81,10 @@ function TopBar({ landing }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-canvas">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-8">
-        <Wordmark to={user ? "/dashboard" : "/"} />
-
-        {user && (
+    <SiteHeader
+      logoTo={user ? "/dashboard" : "/"}
+      nav={
+        user && (
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV.map(({ to, label }) => (
               <NavLink
@@ -99,34 +98,32 @@ function TopBar({ landing }) {
               </NavLink>
             ))}
           </nav>
-        )}
-
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          {landing && !user && (
-            <nav aria-label="On this page" className="hidden items-center gap-1 md:flex">
-              {LANDING_SECTIONS.map(({ href, label }) => (
-                <a key={href} href={href} className={NAV_LINK}>
-                  {label}
-                </a>
-              ))}
-            </nav>
-          )}
-          <Button variant="ghost" iconOnly icon={isDark ? Sun : Moon} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title={isDark ? "Light mode" : "Dark mode"} onClick={toggleTheme} />
-          {user ? (
-            <UserMenu user={user} onLogout={handleLogout} />
-          ) : (
-            <>
-              <Link to="/login" className={NAV_LINK}>
-                Log in
-              </Link>
-              <Button as={Link} to="/register" variant="primary">
-                Sign up
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
+        )
+      }
+    >
+      {landing && !user && (
+        <nav aria-label="On this page" className="hidden items-center gap-1 md:flex">
+          {LANDING_SECTIONS.map(({ href, label }) => (
+            <a key={href} href={href} className={NAV_LINK}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
+      <Button variant="ghost" iconOnly icon={isDark ? Sun : Moon} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title={isDark ? "Light mode" : "Dark mode"} onClick={toggleTheme} />
+      {user ? (
+        <UserMenu user={user} onLogout={handleLogout} />
+      ) : (
+        <>
+          <Link to="/login" className={NAV_LINK}>
+            Log in
+          </Link>
+          <Button as={Link} to="/register" variant="primary">
+            Sign up
+          </Button>
+        </>
+      )}
+    </SiteHeader>
   );
 }
 

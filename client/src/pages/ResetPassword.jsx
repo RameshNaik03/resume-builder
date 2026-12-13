@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { LinkIcon } from "lucide-react";
 import toast from "../utils/toast";
 import api from "../api/axios";
 import getErrorMessage from "../utils/getErrorMessage";
 import usePageTitle from "../hooks/usePageTitle";
 import AuthCard from "../components/ui/AuthCard";
 import Button from "../components/ui/Button";
+import { Alert } from "../components/ui/Display";
 import { Field, PasswordInput } from "../components/ui/Form";
 
 // What to show when the link itself is bad (the server sends one of these codes)
@@ -58,13 +58,14 @@ export default function ResetPassword() {
 
   if (linkError) {
     return (
-      <div role="alert">
-        <AuthCard icon={LinkIcon} title={linkError.title} description={linkError.text} footer={backToLogin}>
-          <Button as={Link} to="/forgot-password" variant="primary" size="lg" className="w-full">
-            Request a new link
-          </Button>
-        </AuthCard>
-      </div>
+      <AuthCard title="Choose a new password" footer={backToLogin}>
+        <Alert tone="danger" title={linkError.title}>
+          {linkError.text}
+        </Alert>
+        <Button as={Link} to="/forgot-password" variant="primary" size="lg" className="mt-6 w-full">
+          Request a new link
+        </Button>
+      </AuthCard>
     );
   }
 

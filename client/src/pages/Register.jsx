@@ -6,8 +6,10 @@ import { useAuth } from "../context/AuthContext";
 import getErrorMessage from "../utils/getErrorMessage";
 import usePageTitle from "../hooks/usePageTitle";
 import AuthCard from "../components/ui/AuthCard";
-import Button from "../components/ui/Button";
+import Button, { TEXT_LINK } from "../components/ui/Button";
+import FactsPanel from "../components/ui/FactsPanel";
 import { Field, Input, PasswordInput } from "../components/ui/Form";
+import { ENTRY_FACTS } from "../components/landing/landingSamples";
 
 export default function Register() {
   usePageTitle("Sign up");
@@ -38,12 +40,13 @@ export default function Register() {
       title="Create your account"
       description="Start building your resume in a few minutes."
       error={serverError}
+      aside={<FactsPanel title="What you get with ResumeCraft" facts={ENTRY_FACTS} />}
       footer={
         <>
           Already have an account?{" "}
-          <Button as={Link} to="/login" variant="link">
-            Log in
-          </Button>
+          <Link to="/login" className={TEXT_LINK}>
+            Log in <span aria-hidden="true">→</span>
+          </Link>
         </>
       }
     >

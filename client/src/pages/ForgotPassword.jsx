@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { MailCheck } from "lucide-react";
 import api from "../api/axios";
 import getErrorMessage from "../utils/getErrorMessage";
 import usePageTitle from "../hooks/usePageTitle";
 import AuthCard from "../components/ui/AuthCard";
 import Button from "../components/ui/Button";
+import { Alert } from "../components/ui/Display";
 import { Field, Input } from "../components/ui/Form";
 
 export default function ForgotPassword() {
@@ -42,24 +42,17 @@ export default function ForgotPassword() {
 
   if (sentTo) {
     return (
-      <AuthCard
-        icon={MailCheck}
-        title="Check your email"
-        description={
-          <div role="status">
-            <p>
-              If an account exists for <span className="font-medium text-fg">{sentTo}</span>, we've sent a link to reset your password. Check your inbox and spam folder.
-            </p>
-            <p className="mt-3">
-              The link expires in 15 minutes. Didn't get it?{" "}
-              <Button variant="link" onClick={() => setSentTo("")}>
-                Try again
-              </Button>
-            </p>
-          </div>
-        }
-        footer={footer}
-      />
+      <AuthCard title="Check your email" description="We've sent you a link to choose a new password." footer={footer}>
+        <Alert tone="success" title="Reset link sent">
+          If an account exists for <strong className="wrap-anywhere text-fg">{sentTo}</strong>, it has a link to reset your password. Check your inbox and spam folder.
+        </Alert>
+        <p className="mt-5 type-body text-fg-muted">
+          The link expires in 15 minutes. Didn't get it?{" "}
+          <Button variant="link" onClick={() => setSentTo("")}>
+            Try again
+          </Button>
+        </p>
+      </AuthCard>
     );
   }
 

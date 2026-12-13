@@ -11,12 +11,13 @@ export const TEMPLATE_COUNT = LAYOUTS.length;
 export const PALETTE_COUNT = PALETTES.length;
 
 // The fact strip below the hero
-export const FACTS = [
-  `${TEMPLATE_COUNT} layouts × ${PALETTE_COUNT} colour palettes`,
-  "PDF export that ATS software reads in order",
-  "Cover letters from the same details",
-  "Free, no credit card",
-];
+const TEMPLATES_FACT = `${TEMPLATE_COUNT} layouts × ${PALETTE_COUNT} colour palettes`;
+export const FACTS = [TEMPLATES_FACT, "PDF export that ATS software reads in order", "Cover letters from the same details", "Free, no credit card"];
+
+// The panel beside the log in and sign up forms: three short facts, the first one the fact
+// strip's (so the numbers follow the template registry here too), the others what "How it
+// works" shows
+export const ENTRY_FACTS = [TEMPLATES_FACT, "ATS check against any job description", "Never adds a skill without asking"];
 
 // "How it works": three steps, each describing something the app really does, with its
 // screenshot (width × height of the file, so the page doesn't jump while it loads)
