@@ -124,7 +124,7 @@ test("ATS checker page and editor banners", async (t) => {
   await waitForText("Your ATS results");
   await sleep(1400);
   body = await text();
-  await check("saved: keyword tags", body.includes("Keywords from the job") && body.includes("Missing (") && body.includes("Matched ("));
+  await check("saved: keyword tags", body.includes("Keywords from the job") && /missing \(/i.test(body) && /matched \(/i.test(body));
   await check("saved: job title shown", body.includes("Sr. Front-End Engineer"));
   await check("saved: edit link", body.includes("Edit this resume"));
   await clickText("button[aria-expanded]", "Parseability");

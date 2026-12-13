@@ -17,6 +17,7 @@ export default function ApplicationCard({ job, resume, selected = false, onSelec
       to={`/tailor/jobs/${job._id}`}
       title={name}
       meta={`${job.company || "Company not stated"} · tailored ${timeAgo(job.createdAt)}`}
+      action={{ label: "Edit resume", icon: PenLine, to: `/editor/${job.tailoredResumeId}` }}
       badge={
         <Badge tone={fitTone(job.score).tone}>
           {job.score}% · {fitTone(job.score).label}

@@ -42,7 +42,7 @@ export default function CategoryCard({ category, open, onToggle }) {
   const panelId = `category-${category.id}`;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
+    <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <button
         type="button"
         onClick={onToggle}

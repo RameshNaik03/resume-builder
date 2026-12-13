@@ -13,6 +13,7 @@ import { saveChosenTemplate, saveMatchedTemplate, useMatchedDesign } from "../co
 import TemplatePicker from "../components/editor/TemplatePicker";
 import { pageClass } from "../components/ui/pageLayout";
 import { Badge, PageHeader } from "../components/ui/Display";
+import ErrorScreen from "../components/ui/ErrorScreen";
 import Button from "../components/ui/Button";
 import BackLink from "../components/ui/BackLink";
 import Dialog from "../components/ui/Dialog";
@@ -68,25 +69,29 @@ export default function OriginalResume() {
 
   if (failed) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">We couldn't open this resume</h1>
-        <p className="mt-2 type-body text-fg-muted">{failed}</p>
-        <Button as={Link} to="/dashboard" variant="primary" className="mt-6">
-          Back to dashboard
-        </Button>
-      </div>
+      <ErrorScreen
+        title="We couldn't open this resume"
+        text={failed}
+        actions={
+          <Button as={Link} to="/dashboard" variant="primary" size="lg">
+            Back to dashboard
+          </Button>
+        }
+      />
     );
   }
   if (!resume) return <Loader text="Opening your original..." />;
   if (!resume.original) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">No uploaded original</h1>
-        <p className="mt-2 type-body text-fg-muted">This resume was made in the editor, so there's no uploaded file to show.</p>
-        <Button as={Link} to={`/editor/${id}`} variant="primary" className="mt-6">
-          Open in editor
-        </Button>
-      </div>
+      <ErrorScreen
+        title="No uploaded original"
+        text="This resume was made in the editor, so there's no uploaded file to show."
+        actions={
+          <Button as={Link} to={`/editor/${id}`} variant="primary" size="lg">
+            Open in editor
+          </Button>
+        }
+      />
     );
   }
 

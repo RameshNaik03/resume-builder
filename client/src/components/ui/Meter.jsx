@@ -48,7 +48,7 @@ function useCountUp(value, on) {
 
 // size: "md" (the style guide, cards), "lg" (a page's main score), "compact" (two side by side on phones)
 const RING_SIZES = { md: "size-32", lg: "size-44", compact: "size-28 sm:size-40" };
-const NUMBER_SIZES = { md: "text-4xl", lg: "text-5xl", compact: "text-4xl sm:text-5xl" };
+const NUMBER_SIZES = { md: "text-5xl", lg: "text-6xl", compact: "text-4xl sm:text-6xl" };
 
 // A thin ring with the number in bold, and a label under it (e.g. "Good fit").
 //   name    - what the number is, for screen readers ("ATS score", "Match")
@@ -71,7 +71,7 @@ export function ScoreRing({ value, label, name = "Score", caption = "out of 100"
         </div>
       </div>
       {label && (
-        <p className={`mt-3 type-label ${LABEL[shown]}`} aria-hidden="true">
+        <p className={`mt-3 text-sm font-bold ${LABEL[shown]}`} aria-hidden="true">
           {label}
         </p>
       )}

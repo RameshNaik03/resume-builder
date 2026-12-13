@@ -15,6 +15,7 @@ import { ScoreRing } from "../components/ui/Meter";
 import { Checkbox } from "../components/ui/Form";
 import Button from "../components/ui/Button";
 import BackLink from "../components/ui/BackLink";
+import ErrorScreen from "../components/ui/ErrorScreen";
 
 // Review screen for the ATS optimizer's result (/ats/review/:resumeId): the score before and
 // after, the original and optimized resume side by side, and every change to accept or reject.
@@ -187,12 +188,15 @@ export default function AtsReview() {
 
   if (loadError) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <p className="type-body text-fg-muted">{loadError}</p>
-        <Button as={Link} to="/dashboard" className="mt-4">
-          Back to the dashboard
-        </Button>
-      </div>
+      <ErrorScreen
+        title="Couldn't open this review"
+        text={loadError}
+        actions={
+          <Button as={Link} to="/dashboard" variant="primary" size="lg">
+            Back to the dashboard
+          </Button>
+        }
+      />
     );
   }
   // Straight from the optimizer, its scores are known before the resume has loaded
@@ -201,12 +205,15 @@ export default function AtsReview() {
   }
   if (!review) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <p className="type-body text-fg-muted">This resume wasn't created by the ATS optimizer, so there's nothing to review.</p>
-        <Button as={Link} to={`/editor/${id}`} variant="primary" className="mt-4">
-          Open in editor
-        </Button>
-      </div>
+      <ErrorScreen
+        title="Nothing to review"
+        text="This resume wasn't created by the ATS optimizer, so there's nothing to review."
+        actions={
+          <Button as={Link} to={`/editor/${id}`} variant="primary" size="lg">
+            Open in editor
+          </Button>
+        }
+      />
     );
   }
 

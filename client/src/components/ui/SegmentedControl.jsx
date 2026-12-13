@@ -39,7 +39,7 @@ export default function SegmentedControl({ options, value, onChange, label, labe
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, position)}
             className={`rounded-md font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent ${pad} ${fullWidth ? "flex-1" : ""} ${
-              selected ? "bg-surface text-fg shadow-soft" : "text-fg-muted hover:text-fg"
+              selected ? "bg-surface text-accent ring-1 ring-line" : "text-fg-muted hover:text-fg"
             }`}
           >
             {option.label}

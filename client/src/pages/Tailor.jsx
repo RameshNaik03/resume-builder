@@ -18,6 +18,7 @@ import { pageClass } from "../components/ui/pageLayout";
 import { Alert, Badge, Card, CardHeader, PageHeader } from "../components/ui/Display";
 import { Field, Radio, Select, Textarea } from "../components/ui/Form";
 import { ScoreRing } from "../components/ui/Meter";
+import ErrorScreen from "../components/ui/ErrorScreen";
 import Button from "../components/ui/Button";
 import BackLink from "../components/ui/BackLink";
 import Dialog from "../components/ui/Dialog";
@@ -447,7 +448,7 @@ function SavedJobs({ jobs }) {
       <h2 id="saved-jobs" className="type-h2 text-fg">
         Saved jobs
       </h2>
-      <ul className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-soft" data-testid="saved-jobs">
+      <ul className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" data-testid="saved-jobs">
         {jobs.map((job) => {
           const fit = fitTone(job.score);
           return (
@@ -510,12 +511,14 @@ function JobReport({ jobId }) {
 
   if (failed) {
     return (
-      <div className={pageClass("narrow", "text-center")}>
-        <h1 className="type-h2 text-fg">We couldn't open this job</h1>
-        <Button as={Link} to="/tailor" variant="primary" className="mt-6">
-          Tailor to a job
-        </Button>
-      </div>
+      <ErrorScreen
+        title="We couldn't open this job"
+        actions={
+          <Button as={Link} to="/tailor" variant="primary" size="lg">
+            Tailor to a job
+          </Button>
+        }
+      />
     );
   }
   if (!job) return <Loader text="Opening your match report..." />;
@@ -551,14 +554,11 @@ function JobReport({ jobId }) {
           )
         }
       />
-      <div className="mt-6 space-y-4">
-        <ReportNotes job={job} />
-        {job.tailoring?.differences && <Differences differences={job.tailoring.differences} />}
-      </div>
       <DeleteApplicationModal open={deleteOpen} name={job.tailoredResume?.title ?? jobTitleOf(job.analysis)} onChoose={remove} onCancel={() => setDeleteOpen(false)} loading={deleting} />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Card as="section" aria-label="Match">
+      {/* The score first, then the skills it shows and the ones it's missing, then the notes */}
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        <Card as="section" aria-label="Match" className="h-fit">
           <div className="flex justify-center" data-testid="match-score" data-score={report.score}>
             <ScoreRing key={report.score} value={report.score} label={fit.label} name="Match" caption="% match" tone={fit.tone} size="lg" animate />
           </div>
@@ -571,7 +571,12 @@ function JobReport({ jobId }) {
         </div>
       </div>
 
-      <details id="job-description" className="group mt-6 rounded-xl border border-line bg-surface shadow-soft" open={window.location.hash === "#job-description"}>
+      <div className="mt-6 space-y-4">
+        <ReportNotes job={job} />
+        {job.tailoring?.differences && <Differences differences={job.tailoring.differences} />}
+      </div>
+
+      <details id="job-description" className="group mt-6 rounded-xl border border-line bg-surface" open={window.location.hash === "#job-description"}>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 type-label text-fg">
           Job description
           <ChevronDown className="size-4 text-fg-muted transition-transform group-open:rotate-180" aria-hidden="true" />
