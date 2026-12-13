@@ -1,25 +1,27 @@
-/* "Quiet professional": the app's design system and its only source of styling.
+/* The app's design system and its only source of styling: the landing page's look everywhere
+   (white, near-black text, DM Sans, one solid blue, no gradients).
    Raw values are CSS variables named --ds-* (light on :root and .light, dark on .dark; the prefix
    keeps them apart from the resume templates' own --accent, --line...); Tailwind maps them to
-   utilities with @theme inline, so `bg-canvas`, `text-fg`, `border-line`, `shadow-raised`,
-   `font-title` and the rest read the variable where they're used (a .light or .dark wrapper
-   switches its subtree). Components: src/components/ui. Reference: /dev/ui (dev only).
+   utilities with @theme inline, so `bg-canvas`, `text-fg`, `border-line`, `shadow-raised`
+   and the rest read the variable where they're used (a .light or .dark wrapper switches its
+   subtree). Components: src/components/ui. Reference: /dev/ui (dev only).
    Page code uses these tokens only: no raw hex colours, arbitrary values or Tailwind palette
    colours (scripts/check-styles.mjs, run by npm run lint). */
 
 :root,
 .light {
-  --ds-canvas: #f8f6f1; /* Page background */
-  --ds-surface: #fffdf9; /* Cards, inputs, dialogs */
-  --ds-surface-2: #f1eee7; /* Quiet fills: segmented controls, hovers */
-  --ds-fg: #1c1b19; /* Text and icons */
-  --ds-fg-muted: #625d55; /* Secondary text (6:1 on canvas) */
-  --ds-fg-subtle: #8b857b; /* Placeholders and disabled text only */
-  --ds-line: #e5e0d6; /* Borders and dividers */
-  --ds-line-strong: #cfc8bb; /* Input borders, hover borders */
-  --ds-accent: #2b4a6f; /* Ink blue: primary actions, links, focus, selection */
-  --ds-accent-strong: #213a58; /* Accent hover / pressed */
-  --ds-accent-soft: #e6ecf3; /* Selected rows, accent badges */
+  --ds-canvas: #ffffff; /* Page background */
+  --ds-surface: #ffffff; /* Cards, inputs, dialogs */
+  --ds-wash: #fafafa; /* Subtle surface: a whole band or strip, screenshot backgrounds */
+  --ds-surface-2: #f3f4f6; /* Quiet fills: segmented controls, hovers */
+  --ds-fg: #111827; /* Text and icons */
+  --ds-fg-muted: #4b5563; /* Secondary text (7.6:1 on white) */
+  --ds-fg-subtle: #6b7280; /* Placeholders and disabled text only */
+  --ds-line: #e5e7eb; /* Borders and dividers */
+  --ds-line-strong: #d1d5db; /* Input borders, hover borders */
+  --ds-accent: #1d4ed8; /* The one blue: primary actions, links, focus, selection */
+  --ds-accent-strong: #1e40af; /* Accent hover / pressed */
+  --ds-accent-soft: #eef3ff; /* Selected rows, accent badges */
   --ds-on-accent: #ffffff; /* Text on the accent */
   --ds-success: #2f6b3f;
   --ds-success-soft: #e8f1e9;
@@ -27,116 +29,50 @@
   --ds-warning-soft: #f7eedb;
   --ds-danger: #a3392b;
   --ds-danger-soft: #f8e6e2;
-  /* Soft tints for the landing page's tags, feature icons, step illustrations, decorative shapes and the sage band, each with
-     the text colour that reads on it (5:1 or more). Not for status: use success/warning/danger */
-  --ds-peach: #fbe3d3;
-  --ds-peach-fg: #7a3a12;
-  --ds-sage: #dcebdc;
-  --ds-sage-fg: #2f5a35;
-  --ds-sage-wash: #eef3ec; /* A whole section's background */
-  --ds-sage-line: #d3e0cf;
-  --ds-sky: #dde7f4;
-  --ds-sky-fg: #1f3f66;
-  --ds-butter: #f8ecc6;
-  --ds-butter-fg: #6b4c0c;
-  /* The landing page's "human" look (a .human wrapper, see below): white, one solid blue,
-     warm amber only for the hand-drawn underline and the handwritten notes */
-  --ds-wash: #fafafa; /* The fact strip and the screenshots' backgrounds */
-  --ds-highlight: #f59e0b; /* The hand-drawn underline (decoration) */
-  --ds-note: #b45309; /* Handwritten notes (4.8:1 on white and on the wash) */
-  --ds-numeral: #dbe3f5; /* The big pale step numbers (decoration) */
-  --ds-human-canvas: #ffffff;
-  --ds-human-surface: #ffffff;
-  --ds-human-surface-2: #f3f4f6;
-  --ds-human-fg: #111827;
-  --ds-human-fg-muted: #4b5563;
-  --ds-human-fg-subtle: #6b7280;
-  --ds-human-line: #e5e7eb;
-  --ds-human-line-strong: #d1d5db;
-  --ds-human-accent: #1d4ed8;
-  --ds-human-accent-strong: #1e40af;
-  --ds-human-accent-soft: #eef3ff;
-  --ds-human-on-accent: #ffffff;
-  --ds-elevation-soft: 0 1px 2px rgb(28 27 25 / 0.04), 0 1px 3px rgb(28 27 25 / 0.04);
-  --ds-elevation-raised: 0 2px 4px rgb(28 27 25 / 0.04), 0 8px 24px -6px rgb(28 27 25 / 0.1);
-  --ds-elevation-overlay: 0 4px 8px rgb(28 27 25 / 0.05), 0 24px 48px -12px rgb(28 27 25 / 0.22);
+  /* Amber, for small highlights only (never a button, a background or body text) */
+  --ds-highlight: #f59e0b; /* Decoration: the landing's hand-drawn underline, a dot */
+  --ds-note: #b45309; /* Short amber text: the landing's handwritten notes (4.8:1 on white) */
+  --ds-numeral: #dbe3f5; /* The landing's big pale step numbers (decoration) */
+  /* Very soft: a card sits on the page with its border; only floating things lift a little */
+  --ds-elevation-soft: 0 1px 2px rgb(17 24 39 / 0.04);
+  --ds-elevation-raised: 0 1px 2px rgb(17 24 39 / 0.04), 0 4px 12px -2px rgb(17 24 39 / 0.06);
+  --ds-elevation-overlay: 0 2px 4px rgb(17 24 39 / 0.04), 0 12px 32px -8px rgb(17 24 39 / 0.16);
   color-scheme: light;
 }
 
 .dark {
-  --ds-canvas: #151412;
-  --ds-surface: #1d1c19;
-  --ds-surface-2: #26241f;
-  --ds-fg: #ece7dd;
-  --ds-fg-muted: #a8a196;
-  --ds-fg-subtle: #79736a;
-  --ds-line: #312e29;
-  --ds-line-strong: #46423b;
-  --ds-accent: #9cb7d8;
-  --ds-accent-strong: #b8cce5;
-  --ds-accent-soft: #1d2633;
-  --ds-on-accent: #0e1726;
+  --ds-canvas: #0f1115;
+  --ds-surface: #161920;
+  --ds-wash: #13161b;
+  --ds-surface-2: #1c2028;
+  --ds-fg: #f3f4f6;
+  --ds-fg-muted: #a7adb9;
+  --ds-fg-subtle: #7a808c;
+  --ds-line: #262a33;
+  --ds-line-strong: #383d48;
+  --ds-accent: #8fb0ff; /* The same blue, lightened to read on the dark canvas */
+  --ds-accent-strong: #b3caff;
+  --ds-accent-soft: #18223a;
+  --ds-on-accent: #0a1430;
   --ds-success: #8cc79a;
   --ds-success-soft: #1c2b20;
   --ds-warning: #e0b45f;
   --ds-warning-soft: #2f2616;
   --ds-danger: #ef9a8b;
   --ds-danger-soft: #34201c;
-  --ds-peach: #3a271c;
-  --ds-peach-fg: #f2bf9b;
-  --ds-sage: #1f2e22;
-  --ds-sage-fg: #a9d3b0;
-  --ds-sage-wash: #171d18;
-  --ds-sage-line: #27332a;
-  --ds-sky: #1c2735;
-  --ds-sky-fg: #adc6e6;
-  --ds-butter: #332b17;
-  --ds-butter-fg: #ebd08c;
-  --ds-wash: #15181e;
   --ds-highlight: #f59e0b;
   --ds-note: #fbbf24;
   --ds-numeral: #252d40;
-  --ds-human-canvas: #0f1115;
-  --ds-human-surface: #161920;
-  --ds-human-surface-2: #1c2028;
-  --ds-human-fg: #f3f4f6;
-  --ds-human-fg-muted: #a7adb9;
-  --ds-human-fg-subtle: #7a808c;
-  --ds-human-line: #262a33;
-  --ds-human-line-strong: #383d48;
-  --ds-human-accent: #8fb0ff;
-  --ds-human-accent-strong: #b3caff;
-  --ds-human-accent-soft: #18223a;
-  --ds-human-on-accent: #0a1430;
   --ds-elevation-soft: 0 1px 2px rgb(0 0 0 / 0.3);
-  --ds-elevation-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -6px rgb(0 0 0 / 0.45);
-  --ds-elevation-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --ds-elevation-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px -2px rgb(0 0 0 / 0.35);
+  --ds-elevation-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.55);
   color-scheme: dark;
-}
-
-/* The landing page's look: a .human wrapper (the AppShell adds it on "/") swaps the quiet
-   palette for the --ds-human-* one (white page, near-black text, one solid blue) and sets
-   everything in DM Sans. Components inside need no changes: bg-canvas, text-fg, border-line...
-   read the swapped values */
-.human {
-  --ds-canvas: var(--ds-human-canvas);
-  --ds-surface: var(--ds-human-surface);
-  --ds-surface-2: var(--ds-human-surface-2);
-  --ds-fg: var(--ds-human-fg);
-  --ds-fg-muted: var(--ds-human-fg-muted);
-  --ds-fg-subtle: var(--ds-human-fg-subtle);
-  --ds-line: var(--ds-human-line);
-  --ds-line-strong: var(--ds-human-line-strong);
-  --ds-accent: var(--ds-human-accent);
-  --ds-accent-strong: var(--ds-human-accent-strong);
-  --ds-accent-soft: var(--ds-human-accent-soft);
-  --ds-on-accent: var(--ds-human-on-accent);
-  font-family: var(--font-human);
 }
 
 @theme inline {
   --color-canvas: var(--ds-canvas);
   --color-surface: var(--ds-surface);
+  --color-wash: var(--ds-wash);
   --color-surface-2: var(--ds-surface-2);
   --color-fg: var(--ds-fg);
   --color-fg-muted: var(--ds-fg-muted);
@@ -153,17 +89,6 @@
   --color-warning-soft: var(--ds-warning-soft);
   --color-danger: var(--ds-danger);
   --color-danger-soft: var(--ds-danger-soft);
-  --color-peach: var(--ds-peach);
-  --color-peach-fg: var(--ds-peach-fg);
-  --color-sage: var(--ds-sage);
-  --color-sage-fg: var(--ds-sage-fg);
-  --color-sage-wash: var(--ds-sage-wash);
-  --color-sage-line: var(--ds-sage-line);
-  --color-sky: var(--ds-sky);
-  --color-sky-fg: var(--ds-sky-fg);
-  --color-butter: var(--ds-butter);
-  --color-butter-fg: var(--ds-butter-fg);
-  --color-wash: var(--ds-wash);
   --color-highlight: var(--ds-highlight);
   --color-note: var(--ds-note);
   --color-numeral: var(--ds-numeral);
@@ -173,14 +98,12 @@
 }
 
 @theme {
-  /* A refined serif for large page headings only; Inter (font-sans) for everything else */
-  --font-title: "Newsreader", "Iowan Old Style", Georgia, serif;
-  /* The landing page's fonts: DM Sans for everything (set by .human), Caveat only for its two
-     handwritten notes */
-  --font-human: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  /* DM Sans for everything (font-sans, the default; loaded in index.html). Caveat only for the
+     landing page's two handwritten notes (type-hand) */
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-hand: "Caveat", "Segoe Print", cursive;
   --tracking-heading: -0.02em;
-  --radius-control: 0.625rem; /* 10px: the landing page's buttons */
+  --radius-control: 0.625rem; /* 10px: buttons */
 
   /* A sheet of A4 paper (resume thumbnails and previews): aspect-page */
   --aspect-page: 210 / 297;
@@ -213,54 +136,35 @@
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), var(--ds-elevation-raised);
 }
 
-/* The landing page's headings: DM Sans, bold, tight */
-@utility type-human-hero {
-  font-family: var(--font-human);
+/* The type scale: DM Sans throughout; headings bold and slightly tight */
+@utility type-hero {
   font-size: clamp(2.25rem, 1.7rem + 2.4vw, 3.5rem); /* 36px on phones up to 56px: the landing headline only */
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: var(--tracking-heading);
 }
-@utility type-human-display {
-  font-family: var(--font-human);
+@utility type-display {
   font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.5rem); /* 28px up to 40px: the landing's section headings */
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: var(--tracking-heading);
 }
-/* Handwriting, for the landing page's two notes only */
-@utility type-hand {
-  font-family: var(--font-hand);
-  font-size: 1.5rem;
-  line-height: 1.1;
-  font-weight: 600;
-}
-
-/* The type scale: serif for page-level headings, Inter for the rest */
-@utility type-display {
-  font-family: var(--font-title);
-  font-size: 2.75rem; /* 44px */
-  line-height: 1.12;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-}
 @utility type-h1 {
-  font-family: var(--font-title);
-  font-size: 2.125rem; /* 34px */
-  line-height: 1.18;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 2rem; /* 32px: every page title */
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
 }
 @utility type-h2 {
-  font-family: var(--font-title);
-  font-size: 1.625rem; /* 26px */
+  font-size: 1.5rem; /* 24px */
   line-height: 1.25;
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 @utility type-h3 {
-  font-size: 1.0625rem; /* 17px, Inter */
+  font-size: 1.0625rem; /* 17px */
   line-height: 1.5;
-  font-weight: 600;
+  font-weight: 700;
 }
 @utility type-body {
   font-size: 0.9375rem; /* 15px: forms, cards, lists */
@@ -280,4 +184,11 @@
   line-height: 1.4;
   font-weight: 500;
   letter-spacing: 0.04em;
+}
+/* Handwriting, for the landing page's two notes only */
+@utility type-hand {
+  font-family: var(--font-hand);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  font-weight: 600;
 }

@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 
-// "Quiet professional" display components:
+// The app's display components (the landing page's look):
 // Card, Badge, Alert, Tooltip, EmptyState, PageHeader and StatCard.
 
 // A surface with a thin border. interactive: lifts slightly on hover (a whole-card link).
@@ -20,7 +20,7 @@ export function Card({ as: Element = "div", interactive = false, padding = "md",
   );
 }
 
-// A card's title row: title (Inter, not the serif), an optional description and actions
+// A card's title row: title, an optional description and actions
 export function CardHeader({ title, description, actions }) {
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -104,7 +104,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   );
 }
 
-// The top of every page: an optional back link and eyebrow, the serif title, one line of
+// The top of every page: an optional back link and eyebrow, the bold title, one line of
 // description, and the page's actions (at most one primary)
 export function PageHeader({ back, eyebrow, title, description, actions }) {
   return (
@@ -128,7 +128,7 @@ export function StatCard({ label, value, unit, note, tone = "neutral" }) {
     <Card padding="sm">
       <p className="type-small text-fg-muted">{label}</p>
       <p className="mt-1 flex items-baseline gap-1">
-        <span className="font-title text-3xl leading-none text-fg tabular-nums">{value}</span>
+        <span className="text-3xl leading-none font-bold tracking-heading text-fg tabular-nums">{value}</span>
         {unit && <span className="type-small text-fg-muted">{unit}</span>}
       </p>
       {note && <p className={`mt-2 type-small ${noteColor}`}>{note}</p>}

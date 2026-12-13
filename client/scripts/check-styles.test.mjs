@@ -27,6 +27,24 @@ test("Tailwind palette colours and the old landing tokens are flagged", () => {
   ]);
 });
 
+test("retired styles are flagged: gradients, the old fonts and the old landing tints", () => {
+  assert.deepEqual(rules(`className="bg-linear-to-r from-accent via-surface/50 bg-gradient-to-b"`), [
+    "retired:bg-linear-to-r",
+    "retired:from-accent",
+    "retired:via-surface/50",
+    "retired:bg-gradient-to-b",
+  ]);
+  assert.deepEqual(rules(`className="font-title md:font-serif type-human-hero bg-peach text-sage-fg dark:bg-sky"`), [
+    "retired:font-title",
+    "retired:md:font-serif",
+    "retired:type-human-hero",
+    "retired:bg-peach",
+    "retired:text-sage-fg",
+    "retired:dark:bg-sky",
+  ]);
+});
+
 test("the design system's tokens pass", () => {
-  assert.deepEqual(rules(`className="bg-canvas text-fg border-line hover:bg-surface-2 text-accent shadow-raised type-h1 font-title rounded-xl px-4"`), []);
+  assert.deepEqual(rules(`className="bg-canvas bg-wash text-fg border-line hover:bg-surface-2 text-accent shadow-raised type-h1 type-hero type-display rounded-xl rounded-control px-4"`), []);
+  assert.deepEqual(rules(`const from = 1; to-do: from-the-start`), [], "words aren't gradient stops");
 });

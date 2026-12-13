@@ -9,6 +9,7 @@ import ErrorBoundary from "../ErrorBoundary";
 import Avatar from "./Avatar";
 import Button from "./Button";
 import Menu from "./Menu";
+import SiteFooter from "./SiteFooter";
 import Wordmark from "./Wordmark";
 
 // The frame of every page except the sign-in pages (see AuthLayout): one top navigation and
@@ -19,14 +20,14 @@ import Wordmark from "./Wordmark";
 //   Logged out: the wordmark, the dark mode toggle, Log in and Sign up.
 // The bar is 4rem tall and sticky; the editor's and cover letter's toolbars stick below it (top-16).
 // Pages set their own width with <Page> (components/ui/Page.jsx).
-// On the landing page ("/") the whole frame takes the landing's look (the .human tokens in
-// styles/design-system.css): the two-tone wordmark and, logged out, links to the page's sections
-// ("How it works", "Why I built it", from 768px), Log in and a solid Sign up button.
+// Every page shares the landing page's look: the two-tone wordmark, a thin bottom border and the
+// same footer (SiteFooter). On the landing page ("/"), logged out, the bar also links to the
+// page's sections ("How it works", "Why I built it", from 768px).
 const LANDING_SECTIONS = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#why", label: "Why I built it" },
 ];
-const TEXT_LINK = "rounded-md px-2 py-1.5 type-label text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent";
+const NAV_LINK ="rounded-md px-2 py-1.5 type-label text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/tailor", label: "Tailor to a job", icon: Target },
@@ -37,13 +38,14 @@ export default function AppShell() {
   const { pathname } = useLocation();
   const landing = pathname === "/";
   return (
-    <div className={`flex min-h-screen flex-col bg-canvas text-fg ${landing ? "human" : ""}`}>
+    <div className="flex min-h-screen flex-col bg-canvas text-fg">
       <TopBar landing={landing} />
       <main className="flex-1">
         <ErrorBoundary key={pathname}>
           <Outlet />
         </ErrorBoundary>
       </main>
+      <SiteFooter />
     </div>
   );
 }
@@ -81,7 +83,7 @@ function TopBar({ landing }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-8">
-        <Wordmark to={user ? "/dashboard" : "/"} variant={landing ? "human" : "quiet"} />
+        <Wordmark to={user ? "/dashboard" : "/"} />
 
         {user && (
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -103,7 +105,7 @@ function TopBar({ landing }) {
           {landing && !user && (
             <nav aria-label="On this page" className="hidden items-center gap-1 md:flex">
               {LANDING_SECTIONS.map(({ href, label }) => (
-                <a key={href} href={href} className={TEXT_LINK}>
+                <a key={href} href={href} className={NAV_LINK}>
                   {label}
                 </a>
               ))}
@@ -112,20 +114,11 @@ function TopBar({ landing }) {
           <Button variant="ghost" iconOnly icon={isDark ? Sun : Moon} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title={isDark ? "Light mode" : "Dark mode"} onClick={toggleTheme} />
           {user ? (
             <UserMenu user={user} onLogout={handleLogout} />
-          ) : landing ? (
-            <>
-              <Link to="/login" className={TEXT_LINK}>
-                Log in
-              </Link>
-              <Button as={Link} to="/register" variant="solid">
-                Sign up
-              </Button>
-            </>
           ) : (
             <>
-              <Button as={Link} to="/login" variant="ghost">
+              <Link to="/login" className={NAV_LINK}>
                 Log in
-              </Button>
+              </Link>
               <Button as={Link} to="/register" variant="primary">
                 Sign up
               </Button>

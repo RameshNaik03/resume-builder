@@ -2,12 +2,13 @@ import { useId, useState } from "react";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import Switch from "../Switch";
 
-// "Quiet professional" form controls.
-// Field wraps any control with its label, help text and error, and links them for screen
-// readers; the controls share one look: 36px tall, a thin border, the accent focus ring.
+// The app's form controls.
+// Field wraps any control with its label (above it), help text and error, and links them for
+// screen readers; the controls share one look: 36px tall, 8px corners, a grey border, the blue
+// focus ring.
 
 const CONTROL =
-  "w-full rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] text-fg placeholder:text-fg-subtle transition-colors outline-none hover:border-fg-subtle focus:border-accent focus:ring-3 focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle aria-invalid:border-danger aria-invalid:focus:ring-danger/15";
+  "w-full rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] text-fg placeholder:text-fg-subtle transition-colors outline-none hover:border-fg-subtle focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle aria-invalid:border-danger aria-invalid:focus:ring-danger/15";
 
 // label, help, error, optional ("(optional)" after the label), aside (e.g. a "Forgot password?"
 // link at the end of the label row); children({ id, aria-describedby, aria-invalid }) renders

@@ -10,7 +10,7 @@ export default function HowItWorks({ className = "" }) {
   return (
     <section id="how-it-works" aria-labelledby="how-it-works-heading" className={`scroll-mt-20 ${className}`}>
       <div className="mb-14 flex max-w-2xl flex-col gap-3">
-        <h2 id="how-it-works-heading" className="type-human-display text-fg">
+        <h2 id="how-it-works-heading" className="type-display text-fg">
           How it works
         </h2>
         <p className="text-lg text-fg-muted">Three steps, from a blank page to a PDF you can send.</p>

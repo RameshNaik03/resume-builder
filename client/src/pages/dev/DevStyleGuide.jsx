@@ -13,7 +13,7 @@ import Toast from "../../components/ui/Toast";
 import { ProgressBar, ScoreRing } from "../../components/ui/Meter";
 import ResumeThumbnail from "../../components/ui/ResumeThumbnail";
 
-// Development only (/dev/ui): the "quiet professional" design system: its tokens
+// Development only (/dev/ui): the design system (the landing page's look everywhere): its tokens
 // (styles/design-system.css) and components (components/ui). The page follows the light/dark
 // toggle at the top; the colour section shows both themes.
 
@@ -87,8 +87,8 @@ export default function DevStyleGuide() {
         <main className="min-w-0 space-y-20">
           <PageHeader
             eyebrow="Design system · dev only"
-            title="Quiet professional"
-            description="One design system for every page: a warm off-white canvas, near-black ink, one ink-blue accent used sparingly, thin lines and generous space, so the resume is always the most colourful thing on screen."
+            title="Design system"
+            description="One design system for every page, the landing page's look: a white page, near-black text, DM Sans, one solid blue used sparingly, thin grey lines and no gradients, so the resume is always the most colourful thing on screen."
             actions={
               <Button icon={theme === "dark" ? Sun : Moon} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
                 {theme === "dark" ? "Light mode" : "Dark mode"}
@@ -100,9 +100,9 @@ export default function DevStyleGuide() {
             <ul className="grid gap-4 sm:grid-cols-2">
               {[
                 ["The resume is the hero", "Real page previews carry the colour. The interface stays neutral around them."],
-                ["One accent, used sparingly", "Ink blue marks the one primary action per view, links, focus and selection. Never decoration."],
+                ["One accent, used sparingly", "One blue marks the one primary action per view, links, focus and selection. Amber only for small highlights. No gradients."],
                 ["Lines before shadows", "Thin borders separate; soft shadows only for things that float (menus, dialogs, toasts)."],
-                ["Serif for page titles only", "Newsreader for the page's own heading. Inter for everything you read or click."],
+                ["One typeface", "DM Sans for everything: bold headings, regular text. Caveat only for the landing page's two notes."],
                 ["Space instead of boxes", "Generous gaps group content; a card is used only when something is a unit."],
                 ["Same parts everywhere", "Every page builds from these components, so a button looks and behaves the same on all of them."],
               ].map(([title, text]) => (
@@ -121,17 +121,17 @@ export default function DevStyleGuide() {
             </div>
           </Section>
 
-          <Section id="type" title="Type" description="Newsreader (serif) for page-level headings only; Inter for everything else. Body text in forms and cards is 15px.">
+          <Section id="type" title="Type" description="DM Sans throughout (400, 500, 700); headings bold and slightly tight. Body text in forms and cards is 15px.">
             <Card padding="none" className="divide-y divide-line overflow-hidden">
               {[
-                ["type-display", "Display · Newsreader 44/49 · landing hero only", "Your resume, quietly perfect."],
-                ["type-h1", "H1 · Newsreader 34/40 · every page title", "Tailor to a job"],
-                ["type-h2", "H2 · Newsreader 26/32 · large section titles", "How this version differs"],
-                ["type-h3", "H3 · Inter 17/26 semibold · card titles", "Skills to feature"],
-                ["type-body", "Body · Inter 15/24 · text, inputs, lists", "Write it once, set it well, and check it against the job before you send it."],
-                ["type-label", "Label · Inter 14/20 medium · labels, buttons, tabs", "Job description"],
-                ["type-small", "Small · Inter 13/20 · help text, metadata", "Last updated 3 minutes ago"],
-                ["type-eyebrow", "Eyebrow · Inter 12 medium, +4% tracking · above titles", "Step 2 of 3"],
+                ["type-hero", "Hero · DM Sans 36–56 bold · the landing headline only", "Write your resume once."], ["type-display", "Display · DM Sans 28–40 bold · landing sections", "How it works"],
+                ["type-h1", "H1 · DM Sans 32/38 bold · every page title", "Tailor to a job"],
+                ["type-h2", "H2 · DM Sans 24/30 bold · large section titles", "How this version differs"],
+                ["type-h3", "H3 · DM Sans 17/26 bold · card titles", "Skills to feature"],
+                ["type-body", "Body · DM Sans 15/24 · text, inputs, lists", "Write it once, set it well, and check it against the job before you send it."],
+                ["type-label", "Label · DM Sans 14/20 medium · labels, buttons, tabs", "Job description"],
+                ["type-small", "Small · DM Sans 13/20 · help text, metadata", "Last updated 3 minutes ago"],
+                ["type-eyebrow", "Eyebrow · DM Sans 12 medium, +4% tracking · above titles", "Step 2 of 3"],
               ].map(([cls, meta, sample]) => (
                 <div key={cls} className="grid gap-2 px-5 py-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-baseline">
                   <p className="type-small text-fg-muted">
@@ -171,11 +171,11 @@ export default function DevStyleGuide() {
           </Section>
 
           <Section id="radius" title="Radius & shadow">
-            <div className="grid gap-4 sm:grid-cols-5">
+            <div className="grid gap-4 sm:grid-cols-6">
               {[
                 ["rounded-sm", "4px", "Resume thumbnails, kbd"],
                 ["rounded-md", "6px", "Tabs inside a segment, tooltips"],
-                ["rounded-lg", "8px", "Buttons, inputs, alerts"],
+                ["rounded-lg", "8px", "Inputs, alerts"], ["rounded-control", "10px", "Buttons"],
                 ["rounded-xl", "12px", "Cards, toasts"],
                 ["rounded-2xl", "16px", "Dialogs"],
               ].map(([cls, px, use]) => (
@@ -189,7 +189,7 @@ export default function DevStyleGuide() {
             <div className="mt-8 grid gap-6 sm:grid-cols-4">
               {[
                 ["none", "", "Most things: a border is enough"],
-                ["shadow-soft", "shadow-soft", "Cards, primary buttons"],
+                ["shadow-soft", "shadow-soft", "Cards"],
                 ["shadow-raised", "shadow-raised", "Hovered cards, thumbnails, toasts"],
                 ["shadow-overlay", "shadow-overlay", "Dialogs and menus"],
               ].map(([name, cls, use]) => (
@@ -270,7 +270,7 @@ export default function DevStyleGuide() {
             </div>
             <div className="mt-6 grid gap-6 md:grid-cols-2">
               <Card>
-                <CardHeader title="Card with a header" description="Title in Inter, never the serif." actions={<Button size="sm">Edit</Button>} />
+                <CardHeader title="Card with a header" description="White, a 1px grey border, 12px corners, a very soft shadow." actions={<Button size="sm">Edit</Button>} />
                 <p className="type-body text-fg-muted">Body copy sits 16px below the header. Cards hold one unit of content; don't nest them.</p>
               </Card>
               <Card tone="quiet">
