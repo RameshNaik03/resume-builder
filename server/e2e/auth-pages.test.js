@@ -43,10 +43,18 @@ test("landing, sign-in pages and 404", async (t) => {
     assert.doesNotMatch(await text("main"), /Workday|Taleo|Greenhouse|Lever|iCIMS|Google|Stripe/);
   });
 
-  await t.test("sign up: the wordmark above one card, inline errors, then the dashboard", async () => {
+  await t.test("sign up: the landing's header, the card beside the facts, inline errors, then the dashboard", async () => {
     await page.goto(`${APP}/register`, { waitUntil: "networkidle0" });
     assert.equal(await page.$("header nav"), null, "no app navigation on sign-in pages");
-    assert.equal(await page.$eval("main > a", (a) => a.textContent.trim()), "ResumeCraft");
+    assert.equal(await page.$eval("header a", (a) => a.textContent.trim()), "ResumeCraft", "the wordmark in the header");
+    assert.match(await text("footer"), /© \d{4} ResumeCraft/, "the landing's footer");
+    // The facts panel: the landing's template count first (landingSamples.js), then two short facts
+    const [templates, ...rest] = await page.$$eval("main aside li", (items) => items.map((li) => li.textContent.trim()));
+    assert.match(templates, /^\d+ layouts × \d+ colour palettes$/);
+    assert.deepEqual(rest, ["ATS check against any job description", "Never adds a skill without asking"]);
+    // Side by side on a wide screen: the facts panel starts level with the card, to its right
+    const [card, aside] = await page.$$eval("main h1, main aside", (elements) => elements.map((element) => element.getBoundingClientRect().left));
+    assert.ok(aside > card + 300, `the panel is beside the card (${card}, ${aside})`);
     await page.click("button[type=submit]");
     await page.waitForFunction(() => document.body.innerText.includes("Name is required"));
     const name = await fieldError("Full name");
@@ -81,6 +89,8 @@ test("landing, sign-in pages and 404", async (t) => {
     await page.waitForSelector('[role="alert"]', { timeout: 10000 });
     assert.ok((await text('[role="alert"]')).length > 0, "the server's message");
     assert.ok(await page.$('a[href="/forgot-password"]'), "Forgot password? beside the label");
+    assert.equal(await page.$eval('main a[href="/register"]', (a) => a.textContent.trim()), "Create an account →");
+    assert.ok(await page.$("main aside"), "the facts panel");
 
     await page.click('button[aria-label="Show password"]');
     assert.equal(await page.$eval(`[id="${passwordId}"]`, (input) => input.type), "text", "the eye button shows the password");
@@ -107,12 +117,15 @@ test("landing, sign-in pages and 404", async (t) => {
     await page.click("button[type=submit]");
     await page.waitForFunction(() => document.body.innerText.includes("This link is not valid"), { timeout: 10000 });
     assert.ok(await page.$('a[href="/forgot-password"]'), "Request a new link");
+    assert.match(await text('[role="alert"]'), /This link is not valid/, "in an alert");
+    assert.equal(await page.$("main aside"), null, "one centred card, no facts panel");
   });
 
   await t.test("404: calm, with a link home", async () => {
     await page.goto(`${APP}/no-such-page`, { waitUntil: "networkidle0" });
     assert.match(await text("h1"), /This page doesn't exist/);
     assert.ok(await page.$('main a[href="/"]'), "Back to home");
+    assert.match(await text("main"), /404/, "the big number");
     const gradient = await page.evaluate(() => [...document.querySelectorAll("main *")].some((element) => getComputedStyle(element).backgroundImage.includes("gradient")));
     assert.equal(gradient, false, "no gradient");
   });

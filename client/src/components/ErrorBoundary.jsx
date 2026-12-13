@@ -1,4 +1,7 @@
 import { Component } from "react";
+import { useAuth } from "../context/AuthContext";
+import Button from "./ui/Button";
+import ErrorScreen from "./ui/ErrorScreen";
 
 // Shows a message instead of a blank page when a page crashes while rendering, or when its
 // code can't be downloaded (pages are loaded when opened, see App.jsx: after a new deploy or
@@ -17,28 +20,36 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
-
     // A failed download of a page's code ("Failed to fetch dynamically imported module", etc.)
     const isLoadError = /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(this.state.error.message ?? "");
-    return (
-      <div className="flex items-center justify-center px-4 py-24" role="alert">
-        <div className="max-w-md text-center">
-          <h1 className="type-h1 text-fg">{isLoadError ? "This page couldn't be loaded" : "Something went wrong"}</h1>
-          <p className="mt-3 type-body text-fg-muted">
-            {isLoadError
-              ? "Check your connection and reload. If the app was just updated, reloading gets the new version."
-              : "An unexpected error stopped this page. Your saved resumes are safe; reload to try again."}
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <button type="button" onClick={() => window.location.reload()} className="btn-primary">
-              Reload the page
-            </button>
-            <a href="/" className="btn-secondary">
-              Back to home
-            </a>
-          </div>
-        </div>
-      </div>
-    );
+    return <CrashScreen isLoadError={isLoadError} />;
   }
+}
+
+// The message, in the 404's style: the way back is the dashboard when logged in, else the home
+// page (full page loads, so a broken page's state is gone); reloading is offered too
+function CrashScreen({ isLoadError }) {
+  const { user } = useAuth();
+  return (
+    <ErrorScreen
+      role="alert"
+      code="Oops"
+      title={isLoadError ? "This page couldn't be loaded" : "Something went wrong"}
+      text={
+        isLoadError
+          ? "Check your connection and reload. If the app was just updated, reloading gets the new version."
+          : "An unexpected error stopped this page. Your saved resumes are safe; reload to try again."
+      }
+      actions={
+        <>
+          <Button as="a" href={user ? "/dashboard" : "/"} variant="primary" size="lg">
+            {user ? "Back to your dashboard" : "Back to home"}
+          </Button>
+          <Button variant="secondary" size="lg" onClick={() => window.location.reload()}>
+            Reload the page
+          </Button>
+        </>
+      }
+    />
+  );
 }

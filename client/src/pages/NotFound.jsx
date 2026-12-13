@@ -1,21 +1,26 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
 import Button from "../components/ui/Button";
-import { pageClass } from "../components/ui/pageLayout";
+import ErrorScreen from "../components/ui/ErrorScreen";
 
-// Shown for any URL that doesn't match a route
+// Shown for any URL that doesn't match a route: the big pale 404, one sentence, and the way back
+// (the dashboard when logged in, else the home page)
 export default function NotFound() {
   usePageTitle("Page not found");
+  const { user } = useAuth();
 
   return (
-    <div className={pageClass("narrow", "text-center")}>
-      <p className="type-eyebrow text-fg-muted">Error 404</p>
-      <h1 className="mt-3 type-h1 text-fg">This page doesn't exist</h1>
-      <p className="mt-3 type-body text-fg-muted">The link may be old, or the address mistyped. Everything you've saved is still where you left it.</p>
-      <Button as={Link} to="/" variant="primary" icon={ArrowLeft} className="mt-8">
-        Back to home
-      </Button>
-    </div>
+    <ErrorScreen
+      code="404"
+      codeLabel="Error"
+      title="This page doesn't exist"
+      text="The link may be old, or the address mistyped. Everything you've saved is still where you left it."
+      actions={
+        <Button as={Link} to={user ? "/dashboard" : "/"} variant="primary" size="lg">
+          {user ? "Back to your dashboard" : "Back to home"}
+        </Button>
+      }
+    />
   );
 }

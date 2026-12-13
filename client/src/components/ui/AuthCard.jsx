@@ -1,27 +1,31 @@
 import { Alert, Card } from "./Display";
 
-// One sign-in page's card (inside AuthLayout): the title (bold), one line under it, an error
-// from the server (if any), the form, and a footer line (e.g. "Don't have an account? Sign up").
-//   icon - optional, for message screens ("Check your email"): a quiet circle above the title
-export default function AuthCard({ title, description, icon: Icon, error, footer, children }) {
-  return (
-    <>
-      <Card className={Icon ? "text-center" : ""}>
-        {Icon && (
-          <span className="mx-auto mb-4 grid size-11 place-items-center rounded-full bg-surface-2 text-fg-muted">
-            <Icon className="size-5" aria-hidden="true" />
-          </span>
-        )}
-        <h1 className="type-h2 text-fg">{title}</h1>
-        {description && <div className="mt-1.5 type-body text-fg-muted">{description}</div>}
+// One entry page's card (log in, sign up, forgot and reset password, confirm email): a
+// left-aligned bold title, one muted line under it, an error from the server (if any), the
+// form (or the result), and a line under the card (e.g. "Don't have an account? Sign up").
+//   aside - shown beside the card from 1024px, under it on smaller screens (the log in and sign
+//           up pages' FactsPanel); without it the card is centred, at most 440px wide
+export default function AuthCard({ title, description, error, footer, aside, children }) {
+  const card = (
+    <div className="w-full">
+      <Card padding="none" className="p-6 sm:p-8">
+        <h1 className="type-h1 text-fg">{title}</h1>
+        {description && <div className="mt-2 type-body text-fg-muted">{description}</div>}
         {error && (
-          <div className="mt-5 text-left">
+          <div className="mt-5">
             <Alert tone="danger">{error}</Alert>
           </div>
         )}
         {children && <div className="mt-6">{children}</div>}
       </Card>
-      {footer && <p className="mt-6 text-center type-body text-fg-muted">{footer}</p>}
-    </>
+      {footer && <p className="mt-6 type-body text-fg-muted">{footer}</p>}
+    </div>
+  );
+  if (!aside) return <div className="mx-auto w-full max-w-110">{card}</div>;
+  return (
+    <div className="mx-auto grid w-full max-w-110 gap-8 lg:max-w-5xl lg:grid-cols-2 lg:gap-16">
+      {card}
+      {aside}
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { AUTHOR, FACTS, HERO_IMAGE, PALETTE_COUNT, STEPS, TEMPLATE_COUNT } from "./landingSamples.js";
+import { AUTHOR, ENTRY_FACTS, FACTS, HERO_IMAGE, PALETTE_COUNT, STEPS, TEMPLATE_COUNT } from "./landingSamples.js";
 import { LAYOUTS } from "../../templates/registry.js";
 import { PALETTES } from "../../templates/foundation/tokens.js";
 
@@ -14,6 +14,10 @@ test("the numbers are the template picker's", () => {
   for (const layout of LAYOUTS) assert.equal(layout.templates.length, PALETTE_COUNT, `${layout.id} comes in every palette`);
   assert.equal(FACTS[0], `${LAYOUTS.length} layouts × ${PALETTES.length} colour palettes`);
   assert.match(STEPS[0].text, new RegExp(`^Choose from ${LAYOUTS.length} clean layouts, each in ${PALETTES.length} colour palettes`));
+});
+
+test("the sign-in pages' facts share the landing's numbers", () => {
+  assert.deepEqual(ENTRY_FACTS, [FACTS[0], "ATS check against any job description", "Never adds a skill without asking"]);
 });
 
 test("'How it works' has three steps in order", () => {

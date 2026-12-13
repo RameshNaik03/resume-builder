@@ -5,12 +5,12 @@ import { getTheme, setTheme, subscribe } from "../../utils/theme";
 import ErrorBoundary from "../ErrorBoundary";
 import Button from "./Button";
 import SiteFooter from "./SiteFooter";
-import Wordmark from "./Wordmark";
+import SiteHeader from "./SiteHeader";
 
-// The frame of the sign-in pages (log in, sign up, forgot and reset password): no navigation,
-// just the wordmark (home) above one narrow card, the dark mode toggle in the corner and the
-// shared footer.
-// Each page draws its card with AuthCard.
+// The frame of the sign-in pages (log in, sign up, forgot and reset password): the landing
+// page's header (the wordmark and the dark mode toggle, no navigation) and footer, and the page
+// in between. Each page draws its card with AuthCard: two columns with a facts panel (log in,
+// sign up) or one centred card.
 export default function AuthLayout() {
   const { pathname } = useLocation();
   const theme = useSyncExternalStore(subscribe, getTheme);
@@ -18,16 +18,13 @@ export default function AuthLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-fg">
-      <div className="flex justify-end px-4 pt-4 sm:px-6">
+      <SiteHeader>
         <Button variant="ghost" iconOnly icon={isDark ? Sun : Moon} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title={isDark ? "Light mode" : "Dark mode"} onClick={() => setTheme(isDark ? "light" : "dark")} />
-      </div>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-6 pb-16 sm:pt-12">
-        <Wordmark size="lg" className="self-center" />
-        <div className="mt-8">
-          <ErrorBoundary key={pathname}>
-            <Outlet />
-          </ErrorBoundary>
-        </div>
+      </SiteHeader>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8 sm:py-16">
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <SiteFooter />
     </div>

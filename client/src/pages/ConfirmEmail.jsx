@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import api from "../api/axios";
 import getErrorMessage from "../utils/getErrorMessage";
 import usePageTitle from "../hooks/usePageTitle";
 import { useAuth } from "../context/AuthContext";
 import Page from "../components/ui/Page";
+import AuthCard from "../components/ui/AuthCard";
 import Button from "../components/ui/Button";
-import { Card } from "../components/ui/Display";
+import { Alert } from "../components/ui/Display";
 import Loader from "../components/Loader";
 
 // /confirm-email/:token - opened from the link sent to a new email address. Only for logged-in
@@ -23,9 +23,9 @@ const confirmOnce = (token) => {
 };
 
 const RESULTS = {
-  success: { icon: CheckCircle2, tone: "bg-success-soft text-success", title: "Your email has been changed" },
-  expired: { icon: Clock, tone: "bg-warning-soft text-warning", title: "This link has expired" },
-  invalid: { icon: XCircle, tone: "bg-danger-soft text-danger", title: "This link doesn't work" },
+  success: { tone: "success", title: "Your email has been changed" },
+  expired: { tone: "warning", title: "This link has expired" },
+  invalid: { tone: "danger", title: "This link doesn't work" },
 };
 
 export default function ConfirmEmail() {
@@ -53,43 +53,41 @@ export default function ConfirmEmail() {
   }, [token, updateUser]);
 
   if (!result) return <Loader text="Confirming your new email..." />;
-  const { icon: Icon, tone, title } = RESULTS[result.kind];
+  const { tone, title } = RESULTS[result.kind];
 
   return (
     <Page width="narrow">
-      <Card className="text-center" data-testid={`confirm-email-${result.kind}`}>
-        <span className={`mx-auto grid size-12 place-items-center rounded-full ${tone}`}>
-          <Icon className="size-6" aria-hidden="true" />
-        </span>
-        <h1 className="mt-4 type-h2 text-fg">{title}</h1>
-        <p className="mt-2 type-body text-fg-muted" role={result.kind === "success" ? "status" : "alert"}>
-          {result.kind === "success" ? (
-            <>
-              From now on you log in with <strong className="break-all text-fg">{result.email}</strong>.
-            </>
-          ) : result.kind === "expired" ? (
-            "Links are valid for 30 minutes. Ask for a new one in Settings."
-          ) : (
-            `${result.message} Ask for a new link in Settings.`
-          )}
-        </p>
-        <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-          {result.kind === "success" ? (
-            <>
-              <Button as={Link} to="/settings/email">
-                Back to settings
+      <div data-testid={`confirm-email-${result.kind}`}>
+        <AuthCard title={title}>
+          <Alert tone={tone} role={result.kind === "success" ? "status" : "alert"}>
+            {result.kind === "success" ? (
+              <>
+                From now on you log in with <strong className="wrap-anywhere text-fg">{result.email}</strong>.
+              </>
+            ) : result.kind === "expired" ? (
+              "Links are valid for 30 minutes. Ask for a new one in Settings."
+            ) : (
+              `${result.message} Ask for a new link in Settings.`
+            )}
+          </Alert>
+          <div className="mt-6 flex flex-col gap-3">
+            {result.kind === "success" ? (
+              <>
+                <Button as={Link} to="/dashboard" variant="primary" size="lg" className="w-full">
+                  Go to dashboard
+                </Button>
+                <Button as={Link} to="/settings/email" variant="link" className="self-start">
+                  Back to settings
+                </Button>
+              </>
+            ) : (
+              <Button as={Link} to="/settings/email" variant="primary" size="lg" className="w-full">
+                Request a new link
               </Button>
-              <Button as={Link} to="/dashboard" variant="primary">
-                Go to dashboard
-              </Button>
-            </>
-          ) : (
-            <Button as={Link} to="/settings/email" variant="primary">
-              Request a new link
-            </Button>
-          )}
-        </div>
-      </Card>
+            )}
+          </div>
+        </AuthCard>
+      </div>
     </Page>
   );
 }
