@@ -1,6 +1,6 @@
 import { Alert, Card } from "./Display";
 
-// One sign-in page's card (inside AuthLayout): the title (serif), one line under it, an error
+// One sign-in page's card (inside AuthLayout): the title (bold), one line under it, an error
 // from the server (if any), the form, and a footer line (e.g. "Don't have an account? Sign up").
 //   icon - optional, for message screens ("Check your email"): a quiet circle above the title
 export default function AuthCard({ title, description, icon: Icon, error, footer, children }) {

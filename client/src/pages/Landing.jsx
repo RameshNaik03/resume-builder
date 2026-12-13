@@ -1,22 +1,19 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import usePageTitle from "../hooks/usePageTitle";
-import Button from "../components/ui/Button";
+import Button, { TEXT_LINK } from "../components/ui/Button";
 import { Alert } from "../components/ui/Display";
 import HowItWorks from "../components/landing/HowItWorks";
 import { BrowserFrame, HandNote, HandUnderline } from "../components/landing/Drawn";
 import { AUTHOR, FACTS, HERO_IMAGE } from "../components/landing/landingSamples";
 
-// The home page, inside the AppShell (the shared top bar), which gives it the "human" look
-// (.human in styles/design-system.css): white, DM Sans, one solid blue. Static, no API calls:
+// The home page, inside the AppShell (the shared top bar and footer). Static, no API calls:
 //   the hero (the pitch and a real screenshot of the editor), a strip of facts, "How it works"
-//   (three steps with screenshots), "Why I built this", a closing row and the footer.
+//   (three steps with screenshots), "Why I built this" and a closing row.
 // The text that depends on the app (numbers, steps, screenshots) is in
 // components/landing/landingSamples.js; the screenshots are in client/public/landing.
 
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-8";
-const YEAR = new Date().getFullYear(); // The footer's ©
-const TEXT_LINK = "rounded-sm font-bold text-fg underline decoration-2 underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 export default function Landing() {
   usePageTitle("Clear, honest resumes");
@@ -42,7 +39,7 @@ export default function Landing() {
         <section className={`${SECTION} grid items-center gap-12 pt-12 pb-16 sm:pt-16 lg:grid-cols-2 lg:gap-14 lg:pt-20 lg:pb-24`}>
           <div className="flex flex-col gap-6">
             <p className="type-label font-medium text-accent">Free resume builder · ATS checker · job tailoring</p>
-            <h1 className="type-human-hero text-balance text-fg">
+            <h1 className="type-hero text-balance text-fg">
               Write your resume once. Tailor it for every job,{" "}
               <span className="relative inline-block whitespace-nowrap">
                 honestly.
@@ -53,7 +50,7 @@ export default function Landing() {
               Pick a template, paste a job description, and see exactly which keywords you're missing. ResumeCraft never adds a skill you don't have.
             </p>
             <div className="flex flex-wrap items-center gap-x-7 gap-y-4 pt-1">
-              <Button as={Link} to={buildPath} variant="solid" size="lg">
+              <Button as={Link} to={buildPath} variant="primary" size="lg">
                 Build my resume, it's free
               </Button>
               <Link to="/ats-checker" className={TEXT_LINK}>
@@ -93,7 +90,7 @@ export default function Landing() {
             {AUTHOR.initials}
           </span>
           <div className="flex max-w-2xl flex-col gap-4">
-            <h2 id="why-heading" className="type-human-display text-fg">
+            <h2 id="why-heading" className="type-display text-fg">
               Why I built this
             </h2>
             {AUTHOR.paragraphs.map((paragraph) => (
@@ -117,22 +114,14 @@ export default function Landing() {
       {/* ---------- Closing row ---------- */}
       <section aria-labelledby="next-application" className={`${SECTION} pb-20 lg:pb-24`}>
         <div className="flex flex-col gap-6 border-t-4 border-fg pt-10 sm:flex-row sm:items-center sm:justify-between">
-          <h2 id="next-application" className="type-human-display text-balance text-fg">
+          <h2 id="next-application" className="type-display text-balance text-fg">
             Your next application starts here.
           </h2>
-          <Button as={Link} to={buildPath} variant="solid" size="lg" className="self-start sm:self-auto">
+          <Button as={Link} to={buildPath} variant="primary" size="lg" className="self-start sm:self-auto">
             Build my resume, it's free
           </Button>
         </div>
       </section>
-
-      {/* ---------- Footer ---------- */}
-      <footer className={SECTION}>
-        <div className="flex flex-col gap-2 border-t border-line pt-6 pb-10 sm:flex-row sm:items-baseline sm:justify-between">
-          <p className="type-small text-fg-muted">© {YEAR} ResumeCraft · made in Berlin by Ramesh Naik Pathlavath</p>
-          <p className="type-small text-fg-muted">Clear, honest resumes, ready to send.</p>
-        </div>
-      </footer>
     </>
   );
 }

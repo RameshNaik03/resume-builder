@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import usePrefersReducedMotion from "../../hooks/usePrefersReducedMotion";
 
-// "Quiet professional" meters.
+// The app's meters.
 // tone: "accent" (a job match), "neutral", or "auto" to colour by the ATS scale (70+ success,
 // 50-69 warning, else danger). Colour is never the only signal: the number and label are always shown.
 const toneFor = (value, tone) => (tone !== "auto" ? tone : value >= 70 ? "success" : value >= 50 ? "warning" : "danger");
@@ -50,7 +50,7 @@ function useCountUp(value, on) {
 const RING_SIZES = { md: "size-32", lg: "size-44", compact: "size-28 sm:size-40" };
 const NUMBER_SIZES = { md: "text-4xl", lg: "text-5xl", compact: "text-4xl sm:text-5xl" };
 
-// A thin ring with the number in the serif, and a label under it (e.g. "Good fit").
+// A thin ring with the number in bold, and a label under it (e.g. "Good fit").
 //   name    - what the number is, for screen readers ("ATS score", "Match")
 //   animate - the ring fills and the number counts up (not with reduced motion)
 export function ScoreRing({ value, label, name = "Score", caption = "out of 100", tone = "auto", size = "md", animate = false }) {
@@ -66,7 +66,7 @@ export function ScoreRing({ value, label, name = "Score", caption = "out of 100"
           <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="6" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - current / 100)} className={STROKE[shown]} />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
-          <span className={`font-title leading-none text-fg tabular-nums ${NUMBER_SIZES[size]}`}>{current}</span>
+          <span className={`leading-none font-bold tracking-heading text-fg tabular-nums ${NUMBER_SIZES[size]}`}>{current}</span>
           <span className="mt-1 text-xs text-fg-muted">{caption}</span>
         </div>
       </div>

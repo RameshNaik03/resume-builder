@@ -4,10 +4,12 @@ import { Moon, Sun } from "lucide-react";
 import { getTheme, setTheme, subscribe } from "../../utils/theme";
 import ErrorBoundary from "../ErrorBoundary";
 import Button from "./Button";
+import SiteFooter from "./SiteFooter";
 import Wordmark from "./Wordmark";
 
 // The frame of the sign-in pages (log in, sign up, forgot and reset password): no navigation,
-// just the wordmark (home) above one narrow card, and the dark mode toggle in the corner.
+// just the wordmark (home) above one narrow card, the dark mode toggle in the corner and the
+// shared footer.
 // Each page draws its card with AuthCard.
 export default function AuthLayout() {
   const { pathname } = useLocation();
@@ -27,6 +29,7 @@ export default function AuthLayout() {
           </ErrorBoundary>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

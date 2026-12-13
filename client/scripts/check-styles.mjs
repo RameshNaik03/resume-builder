@@ -5,6 +5,10 @@
 //               min-[480px]:, [&_svg]:size-4, [mask-type:alpha]
 //   palette   - Tailwind's own colours (bg-slate-200, text-indigo-600, bg-white) and the
 //               landing page's old "Paper & Ink" tokens (text-ink, bg-paper, text-tomato)
+//   retired   - styles the design system no longer has: gradients (bg-linear-to-r,
+//               bg-gradient-to-b, from-*/via-* stops), the old fonts (font-title, font-serif,
+//               font-human) and type utilities (type-human-*), and the old landing tints
+//               (bg-peach, text-sage-fg, bg-butter, bg-sky)
 // Checked: src/pages and src/components, except the design system itself (components/ui) and
 // the dev-only pages (pages/dev). Resume templates (src/templates) draw resumes, not the app,
 // and aren't checked.
@@ -41,6 +45,15 @@ export const RULES = {
     String.raw`(?<![\w-])(?:[a-z-]+:)*!?(?:${COLOR_UTILITIES})-(?:(?:${PALETTE_HUES})-\d{2,3}|white|black|paper|ink|tomato|carbon)(?:\/\d+)?!?(?![\w-])`,
     "g"
   ),
+  retired: new RegExp(
+    [
+      String.raw`(?<![\w-])(?:[a-z-]+:)*bg-(?:linear|gradient|radial|conic)(?:-[\w-]+)?(?![\w-])`,
+      String.raw`(?<![\w-])(?:[a-z-]+:)*(?:from|via)-(?:accent|canvas|surface|fg|line|wash|transparent|current)[\w/-]*(?![\w-])`,
+      String.raw`(?<![\w-])(?:[a-z-]+:)*(?:font-(?:title|serif|human)|type-human-[\w-]+)(?![\w-])`,
+      String.raw`(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|ring)-(?:peach|sage|butter|sky)(?:-(?:fg|wash|line))?(?:\/\d+)?(?![\w-])`,
+    ].join("|"),
+    "g"
+  ),
 };
 
 // The violations in a source text: [{ rule, match, line }]
@@ -72,11 +85,11 @@ function main({ update, init }) {
   const baseline = fs.existsSync(BASELINE_FILE) ? JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8")) : {};
   const next = {};
   const failures = [];
-  const totals = { hex: 0, arbitrary: 0, palette: 0 };
+  const totals = { hex: 0, arbitrary: 0, palette: 0, retired: 0 };
 
   for (const file of checkedFiles()) {
     const violations = findViolations(fs.readFileSync(path.join(ROOT, file), "utf8"));
-    const counts = { hex: 0, arbitrary: 0, palette: 0 };
+    const counts = { hex: 0, arbitrary: 0, palette: 0, retired: 0 };
     for (const { rule } of violations) counts[rule] += 1;
     for (const rule of Object.keys(counts)) {
       totals[rule] += counts[rule];
@@ -102,7 +115,7 @@ function main({ update, init }) {
     return;
   }
   const legacy = Object.values(totals).reduce((sum, count) => sum + count, 0);
-  console.log(`Style check passed. Legacy styling still to migrate: ${totals.palette} palette, ${totals.arbitrary} arbitrary, ${totals.hex} hex (${legacy} in total).`);
+  console.log(`Style check passed. Legacy styling still to migrate: ${totals.palette} palette, ${totals.arbitrary} arbitrary, ${totals.hex} hex, ${totals.retired} retired (${legacy} in total).`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main({ update: process.argv.includes("--update"), init: process.argv.includes("--init") });

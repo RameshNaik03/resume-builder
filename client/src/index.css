@@ -1,16 +1,12 @@
 @import "tailwindcss";
 @import "./styles/design-system.css";
 
+/* The build scripts and their tests name retired classes (scripts/check-styles.mjs): not app code */
+@source not "../scripts";
+
 /* Dark mode is switched by a "dark" class on <html> (see utils/theme.js),
    so "dark:" utilities follow the toggle instead of only the system setting */
 @custom-variant dark (&:where(.dark, .dark *));
-
-/* Fonts are loaded in index.html. font-sans (Inter) is the default and font-title (Newsreader,
-   styles/design-system.css) is for page headings; the landing page has its own (DM Sans and
-   Caveat, also in design-system.css). */
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-}
 
 /* ---------- Resume templates ----------
    Read the design variables set by TemplateRenderer (see templates/design.js), so every
@@ -43,13 +39,13 @@
 @layer components {
   .btn-primary,
   .btn-secondary {
-    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-control px-4 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-accent text-on-accent shadow-soft hover:bg-accent-strong;
+    @apply bg-accent font-bold text-on-accent hover:bg-accent-strong;
   }
   .btn-secondary {
-    @apply border border-line-strong bg-surface text-fg hover:border-fg-subtle hover:bg-surface-2;
+    @apply border border-line-strong bg-surface font-medium text-fg hover:border-fg-subtle hover:bg-surface-2;
   }
   .card {
     @apply rounded-xl border border-line bg-surface shadow-soft;
@@ -58,7 +54,7 @@
     @apply mb-1.5 block text-sm font-medium text-fg;
   }
   .input {
-    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-accent focus:ring-3 focus:ring-accent/15 aria-invalid:border-danger aria-invalid:focus:ring-danger/15;
+    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-accent focus:ring-3 focus:ring-accent/20 aria-invalid:border-danger aria-invalid:focus:ring-danger/15;
   }
   .field-error {
     @apply mt-1.5 text-sm text-danger;
@@ -66,7 +62,7 @@
 
   /* Rich text editor (Tiptap): looks like .input, with the toolbar inside the border */
   .rich-editor {
-    @apply w-full rounded-lg border border-line-strong bg-surface text-sm text-fg transition-colors focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15;
+    @apply w-full rounded-lg border border-line-strong bg-surface text-sm text-fg transition-colors focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/20;
   }
   .rich-editor .ProseMirror {
     @apply px-3 py-2 outline-none;
